@@ -36,7 +36,7 @@ __global__ void applySingleQubitGateKernel(
     cuda::std::complex<double>* d_amps, const std::size_t numAmps,
     const int qubit,
     const cuda::std::array<cuda::std::complex<double>, 4> matrix) {
-  const std::size_t workerId = threadIdx.x + blockDim.x * blockIdx.x;
+  const unsigned int workerId = threadIdx.x + blockDim.x * blockIdx.x;
 
   if (workerId < numAmps / 2) {
     const cuda::std::pair<std::size_t, std::size_t> pair =
@@ -56,7 +56,7 @@ __global__ void applySingleQubitGateKernel(
 __global__ void applyCnotGateKernel(cuda::std::complex<double>* d_amps,
                                     const std::size_t numAmps,
                                     const int controlBit, const int targetBit) {
-  const std::size_t workerId = threadIdx.x + blockIdx.x * blockDim.x;
+  const unsigned int workerId = threadIdx.x + blockIdx.x * blockDim.x;
 
   if (workerId < numAmps / 2) {
     const cuda::std::pair<std::size_t, std::size_t> pairIndices =
