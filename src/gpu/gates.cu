@@ -14,7 +14,7 @@ namespace qsim {
 namespace gpu {
 namespace {
 
-constexpr int kThreads = 256;
+constexpr unsigned int kThreads = 256;
 
 __device__ cuda::std::pair<std::size_t, std::size_t> getPair(
     const int qubit, const std::size_t workerId) {
@@ -77,7 +77,7 @@ void startApplySingleQubitGate(DeviceBuffer& d_buffer, const int qubit,
       matrix[0][0], matrix[0][1], matrix[1][0], matrix[1][1]};
 
   const std::size_t size = d_buffer.getSize();
-  const int blocks =
+  const unsigned int blocks =
       cuda::ceil_div(size / 2, static_cast<std::size_t>(kThreads));
 
   applySingleQubitGateKernel<<<blocks, kThreads>>>(
@@ -90,7 +90,7 @@ void startApplySingleQubitGate(DeviceBuffer& d_buffer, const int qubit,
 void startApplyCnotGate(DeviceBuffer& d_buffer, const int controlBit,
                         const int targetBit) {
   const std::size_t size = d_buffer.getSize();
-  const int blocks =
+  const unsigned int blocks =
       cuda::ceil_div(size / 2, static_cast<std::size_t>(kThreads));
   applyCnotGateKernel<<<blocks, kThreads>>>(
       reinterpret_cast<cuda::std::complex<double>*>(d_buffer.data()), size,
