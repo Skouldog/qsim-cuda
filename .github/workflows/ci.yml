@@ -27,4 +27,12 @@ jobs:
         - run: cmake --preset benchmark
         - run: cmake --build --preset benchmark --target qsim_bench
         - run: ./build/benchmark/qsim_bench --benchmark_list_tests=true
+    build-cuda:
+        runs-on: ubuntu-latest
+        container: nvidia/cuda:12.8.1-devel-ubuntu24.04
+        steps:
+        - uses: actions/checkout@v4
+        - run: apt-get update && apt-get install -y cmake g++
+        - run: cmake --preset cuda
+        - run: cmake --build --preset cuda
 
