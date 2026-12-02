@@ -52,6 +52,17 @@
                 "CMAKE_BUILD_TYPE": "Release",
                 "QSIM_BENCHMARK": "ON"
             }
+        },
+        {
+            "name": "benchmark-cuda",
+            "displayName": "Benchmark-Cuda",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "QSIM_BENCHMARK": "ON",
+                "QSIM_USE_CUDA": "ON",
+                "CMAKE_CUDA_ARCHITECTURES": "75"
+            }
         }
     ],
     "buildPresets": [
@@ -74,6 +85,10 @@
         {
             "name": "benchmark",
             "configurePreset": "benchmark"
+        },
+        {
+            "name": "benchmark-cuda",
+            "configurePreset": "benchmark-cuda"
         }
     ],
     "testPresets": [
