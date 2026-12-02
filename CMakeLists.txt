@@ -102,6 +102,9 @@ target_link_libraries(qsim_tests PRIVATE qsim_core GTest::gtest_main nlohmann_js
 
 if(QSIM_BENCHMARK)
   add_executable(qsim_bench benchmarks/gate_bench.cpp benchmarks/circuit_bench.cpp benchmarks/roofline_bench.cpp)
+  if(QSIM_USE_CUDA)
+    target_sources(qsim_bench PRIVATE benchmarks/gpu/circuit_bench.cpp)
+  endif()
   target_compile_options(qsim_bench PRIVATE -Wall -Wextra)
   target_link_libraries(qsim_bench PRIVATE qsim_core benchmark::benchmark_main)
 endif()
