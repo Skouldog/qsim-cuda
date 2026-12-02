@@ -56,9 +56,24 @@ if(OpenMP_CXX_FOUND)
 endif()
 
 if(QSIM_USE_CUDA)
-    enable_language(CUDA)
-    target_compile_definitions(qsim_core PUBLIC QSIM_USE_CUDA)
-    # toDO add CU files
+   enable_language(CUDA)
+   target_compile_definitions(qsim_core PUBLIC QSIM_USE_CUDA)
+   target_sources(qsim_core PRIVATE src/gpu/gates.cu src/gpu/device_buffer.cu)
+
+
+    add_executable(qsim_gpu_tests  
+      tests/gpu/gpu_test.cpp
+      tests/gpu/circuit_by_reference_test.cpp
+      tests/test_util.cpp
+      tests/circuit_util.cpp
+      tests/gpu/device_buffer_test.cpp
+    )
+    target_compile_definitions(qsim_gpu_tests PRIVATE TEST_RESOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/scripts/")
+
+  target_include_directories(qsim_gpu_tests PRIVATE tests)
+  target_compile_options(qsim_gpu_tests PRIVATE -Wall -Wextra)
+  target_link_libraries(qsim_gpu_tests PRIVATE qsim_core GTest::gtest_main nlohmann_json::nlohmann_json)
+
 endif()
 
 if(QSIM_COVERAGE)
@@ -77,6 +92,7 @@ tests/gates_test.cpp
 tests/state_test.cpp
 tests/test_util.cpp
 tests/circuit_by_reference_test.cpp
+tests/circuit_util.cpp
 )
 
 target_compile_definitions(qsim_tests PRIVATE TEST_RESOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/scripts/")
@@ -95,5 +111,10 @@ enable_testing()
 
 include(GoogleTest)
 gtest_discover_tests(qsim_tests)
+
+if(QSIM_USE_CUDA)
+  gtest_discover_tests(qsim_gpu_tests)
+endif()
+
 
 

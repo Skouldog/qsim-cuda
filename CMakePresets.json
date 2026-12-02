@@ -18,6 +18,16 @@
             }
         },
         {
+            "name": "cuda",
+            "displayName": "cuda",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "QSIM_USE_CUDA": "ON",
+                "CMAKE_CUDA_ARCHITECTURES": "75"
+            }
+        },
+        {
             "name": "release",
             "displayName": "Release",
             "inherits": "base",
@@ -50,6 +60,10 @@
             "configurePreset": "debug"
         },
         {
+            "name": "cuda",
+            "configurePreset": "cuda"
+        },
+        {
             "name": "release",
             "configurePreset": "release"
         },
@@ -73,6 +87,13 @@
         {
             "name": "coverage",
             "configurePreset": "coverage",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "cuda",
+            "configurePreset": "cuda",
             "output": {
                 "outputOnFailure": true
             }
