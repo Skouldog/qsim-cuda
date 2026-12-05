@@ -118,9 +118,9 @@ BENCHMARK(BM_ghzStateGpu)
     ->ArgName("qubits");
 
 static void BM_rndCircuitGpu(benchmark::State& state) {
-  const int qubits = static_cast<int>(state.range(0));
-  const int numGates = static_cast<int>(state.range(1));
-  const unsigned int seed = static_cast<unsigned int>(state.range(2));
+  const int numGates = static_cast<int>(state.range(0));
+  const unsigned int seed = static_cast<unsigned int>(state.range(1));
+  const int qubits = static_cast<int>(state.range(2));
 
   qsim::VectorState qState(qubits);
 
@@ -131,20 +131,20 @@ static void BM_rndCircuitGpu(benchmark::State& state) {
   }
 }
 BENCHMARK(BM_rndCircuitGpu)
-    ->Args({10, 100, 42})
-    ->Args({14, 100, 42})
-    ->Args({18, 100, 42})
-    ->Args({22, 100, 42})
-    ->Args({24, 100, 42})
-    ->Args({26, 100, 42})
-    ->Args({28, 100, 42})
+    ->Args({100, 42, 10})
+    ->Args({100, 42, 14})
+    ->Args({100, 42, 18})
+    ->Args({100, 42, 22})
+    ->Args({100, 42, 24})
+    ->Args({100, 42, 26})
+    ->Args({100, 42, 28})
     ->UseRealTime()
-    ->ArgNames({"qubits", "numGates", "seed"});
+    ->ArgNames({"numGates", "seed", "qubits"});
 
 static void BM_rndCircuitCpu(benchmark::State& state) {
-  const int qubits = static_cast<int>(state.range(0));
-  const int numGates = static_cast<int>(state.range(1));
-  const unsigned int seed = static_cast<unsigned int>(state.range(2));
+  const int numGates = static_cast<int>(state.range(0));
+  const unsigned int seed = static_cast<unsigned int>(state.range(1));
+  const int qubits = static_cast<int>(state.range(2));
 
   qsim::VectorState qState(qubits);
 
@@ -155,12 +155,12 @@ static void BM_rndCircuitCpu(benchmark::State& state) {
   }
 }
 BENCHMARK(BM_rndCircuitCpu)
-    ->Args({10, 100, 42})
-    ->Args({14, 100, 42})
-    ->Args({18, 100, 42})
-    ->Args({22, 100, 42})
-    ->Args({24, 100, 42})
-    ->Args({26, 100, 42})
-    ->Args({28, 100, 42})
+    ->Args({100, 42, 10})
+    ->Args({100, 42, 14})
+    ->Args({100, 42, 18})
+    ->Args({100, 42, 22})
+    ->Args({100, 42, 24})
+    ->Args({100, 42, 26})
+    ->Args({100, 42, 28})
     ->UseRealTime()
-    ->ArgNames({"qubits", "numGates", "seed"});
+    ->ArgNames({"numGates", "seed", "qubits"});
