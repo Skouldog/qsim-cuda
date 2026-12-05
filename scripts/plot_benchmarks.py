@@ -283,6 +283,12 @@ def print_list(context, families):
         if fit:
             print("%-26s            %s" % ("", fit))
 
+def format_time(ns):
+    """1469156776.0 -> '1.47 s': pick the unit that keeps the number readable."""
+    for unit, size in (("s", 1e9), ("ms", 1e6), ("µs", 1e3)):
+        if ns >= size:
+            return "%.2f %s" % (ns / size, unit)
+    return "%.2f ns" % ns
 
 def table_rows(family, fam, context):
     """Headers and formatted cells, shared by --table and the numbers report.
@@ -297,7 +303,7 @@ def table_rows(family, fam, context):
 
     headers = (
         list(fam["arg_names"])
-        + [label_for(family, c) for c in cols]
+        + [("time" if c == "real_time" else label_for(family, c)) for c in cols]
         + ["iters/call", "ns/iter", "cycles/iter", "cv%"]
     )
 
@@ -306,10 +312,12 @@ def table_rows(family, fam, context):
         cells = [str(v) for v in point["args"].values()]
         for col in cols:
             value = metric(point, "median", col)
-            cells.append(
-                "-" if value is None else "%.4f" % (value / AXIS_LABELS[col][1])
-            )
-
+            if value is None:
+                cells.append("-")
+            elif col == "real_time":
+                cells.append(format_time(value))
+            else:
+                cells.append("%.4f" % (value / AXIS_LABELS[col][1]))
         time = metric(point, "median", "real_time")
         if iters is None or time is None:
             cells += ["-", "-", "-"]
