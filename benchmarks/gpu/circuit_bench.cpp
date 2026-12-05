@@ -93,8 +93,7 @@ BENCHMARK(BM_ghzStateCpu)
     ->Arg(26)
     ->Arg(28)
     ->UseRealTime()
-    ->ArgName("qubits")
-    ->MinWarmUpTime(2);
+    ->ArgName("qubits");
 
 static void BM_ghzStateGpu(benchmark::State& state) {
   const int qubits = static_cast<int>(state.range(0));
@@ -116,8 +115,7 @@ BENCHMARK(BM_ghzStateGpu)
     ->Arg(26)
     ->Arg(28)
     ->UseRealTime()
-    ->ArgName("qubits")
-    ->MinWarmUpTime(2);
+    ->ArgName("qubits");
 
 static void BM_rndCircuitGpu(benchmark::State& state) {
   const int qubits = static_cast<int>(state.range(0));
@@ -141,8 +139,7 @@ BENCHMARK(BM_rndCircuitGpu)
     ->Args({26, 100, 42})
     ->Args({28, 100, 42})
     ->UseRealTime()
-    ->ArgNames({"qubits", "numGates", "seed"})
-    ->MinWarmUpTime(2);
+    ->ArgNames({"qubits", "numGates", "seed"});
 
 static void BM_rndCircuitCpu(benchmark::State& state) {
   const int qubits = static_cast<int>(state.range(0));
@@ -166,7 +163,4 @@ BENCHMARK(BM_rndCircuitCpu)
     ->Args({26, 100, 42})
     ->Args({28, 100, 42})
     ->UseRealTime()
-    ->ArgNames({"qubits", "numGates", "seed"})
-    ->MinWarmUpTime(2);
-
-// toDo rest benches, real bench target and proper time extraction
+    ->ArgNames({"qubits", "numGates", "seed"});
