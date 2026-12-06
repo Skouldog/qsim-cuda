@@ -1,0 +1,88 @@
+Generating SQLite file /kaggle/working/ghz28.sqlite from /kaggle/working/ghz28.nsys-rep
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/nvtx_sum.py]... 
+SKIPPED: /kaggle/working/ghz28.sqlite does not contain NV Tools Extension (NVTX) data.
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/osrt_sum.py]... 
+SKIPPED: /kaggle/working/ghz28.sqlite does not contain OS Runtime trace data.
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/cuda_api_sum.py]... 
+
+ ** CUDA API Summary (cuda_api_sum):
+
+ Time (%)  Total Time (ns)  Num Calls     Avg (ns)         Med (ns)       Min (ns)      Max (ns)      StdDev (ns)            Name         
+ --------  ---------------  ---------  ---------------  ---------------  -----------  -------------  -------------  ----------------------
+     98.9   26,010,337,209         20  1,300,516,860.5  1,294,856,777.0  926,395,704  1,647,403,590  321,431,646.4  cudaMemcpy            
+      0.9      234,609,235         10     23,460,923.5      1,182,665.0    1,132,580    224,008,169   70,465,122.1  cudaMalloc            
+      0.2       41,007,692         10      4,100,769.2      4,045,610.0    2,633,577      5,350,743      659,583.8  cudaFree              
+      0.0        5,965,408        280         21,305.0          4,266.5        3,326      4,227,212      252,371.7  cudaLaunchKernel      
+      0.0            4,911          1          4,911.0          4,911.0        4,911          4,911            0.0  cuModuleGetLoadingMode
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/cuda_gpu_kern_sum.py]... 
+
+ ** CUDA GPU Kernel Summary (cuda_gpu_kern_sum):
+
+ Time (%)  Total Time (ns)  Instances    Avg (ns)      Med (ns)     Min (ns)    Max (ns)   StdDev (ns)                                                   Name                                                
+ --------  ---------------  ---------  ------------  ------------  ----------  ----------  ------------  ----------------------------------------------------------------------------------------------------
+     91.9    5,401,932,343        270  20,007,156.8  18,702,666.5  18,166,829  36,880,185   3,910,415.3  qsim::gpu::<unnamed>::applyCnotGateKernel(cuda::std::__4::complex<double> *, unsigned long, int, in…
+      8.1      477,362,778         10  47,736,277.8  42,658,549.0  42,399,834  94,199,373  16,325,915.0  qsim::gpu::<unnamed>::applySingleQubitGateKernel(cuda::std::__4::complex<double> *, unsigned long, …
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/cuda_gpu_mem_time_sum.py]... 
+
+ ** CUDA GPU MemOps Summary (by Time) (cuda_gpu_mem_time_sum):
+
+ Time (%)  Total Time (ns)  Count     Avg (ns)         Med (ns)       Min (ns)      Max (ns)     StdDev (ns)            Operation          
+ --------  ---------------  -----  ---------------  ---------------  -----------  -------------  ------------  ----------------------------
+     50.9   10,248,245,914     10  1,024,824,591.4  1,022,404,211.0  997,374,195  1,054,699,894  18,040,427.9  [CUDA memcpy Device-to-Host]
+     49.1    9,871,157,490     10    987,115,749.0    995,108,683.0  925,503,076  1,008,132,076  24,110,953.9  [CUDA memcpy Host-to-Device]
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/cuda_gpu_mem_size_sum.py]... 
+
+ ** CUDA GPU MemOps Summary (by Size) (cuda_gpu_mem_size_sum):
+
+ Total (MB)  Count  Avg (MB)   Med (MB)   Min (MB)   Max (MB)   StdDev (MB)           Operation          
+ ----------  -----  ---------  ---------  ---------  ---------  -----------  ----------------------------
+ 42,949.673     10  4,294.967  4,294.967  4,294.967  4,294.967        0.000  [CUDA memcpy Device-to-Host]
+ 42,949.673     10  4,294.967  4,294.967  4,294.967  4,294.967        0.000  [CUDA memcpy Host-to-Device]
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/openmp_sum.py]... 
+SKIPPED: /kaggle/working/ghz28.sqlite does not contain OpenMP event data.
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/opengl_khr_range_sum.py]... 
+SKIPPED: /kaggle/working/ghz28.sqlite does not contain KHR Extension (KHR_DEBUG) data.
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/opengl_khr_gpu_range_sum.py]... 
+SKIPPED: /kaggle/working/ghz28.sqlite does not contain GPU KHR Extension (KHR_DEBUG) data.
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/vulkan_marker_sum.py]... 
+SKIPPED: /kaggle/working/ghz28.sqlite does not contain Vulkan Debug Extension (Vulkan Debug Util) data.
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/vulkan_gpu_marker_sum.py]... 
+SKIPPED: /kaggle/working/ghz28.sqlite does not contain GPU Vulkan Debug Extension (GPU Vulkan Debug markers) data.
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/dx11_pix_sum.py]... 
+SKIPPED: /kaggle/working/ghz28.sqlite does not contain DX11 CPU debug markers.
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/dx12_gpu_marker_sum.py]... 
+SKIPPED: /kaggle/working/ghz28.sqlite does not contain DX12 GPU debug markers.
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/dx12_pix_sum.py]... 
+SKIPPED: /kaggle/working/ghz28.sqlite does not contain DX12 CPU debug markers.
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/wddm_queue_sum.py]... 
+SKIPPED: /kaggle/working/ghz28.sqlite does not contain WDDM context data.
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/um_sum.py]... 
+SKIPPED: /kaggle/working/ghz28.sqlite does not contain CUDA Unified Memory CPU page faults data.
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/um_total_sum.py]... 
+SKIPPED: /kaggle/working/ghz28.sqlite does not contain CUDA Unified Memory CPU page faults data.
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/um_cpu_page_faults_sum.py]... 
+SKIPPED: /kaggle/working/ghz28.sqlite does not contain CUDA Unified Memory CPU page faults data.
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/openacc_sum.py]... 
+SKIPPED: /kaggle/working/ghz28.sqlite does not contain OpenACC event data.
+
+Processing [/kaggle/working/ghz28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/syscall_sum.py]... 
+SKIPPED: /kaggle/working/ghz28.sqlite does not contain syscall data.
+
