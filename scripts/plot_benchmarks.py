@@ -283,6 +283,12 @@ def print_list(context, families):
         if fit:
             print("%-26s            %s" % ("", fit))
 
+def format_time(ns):
+    """1469156776.0 -> '1.47 s': pick the unit that keeps the number readable."""
+    for unit, size in (("s", 1e9), ("ms", 1e6), ("µs", 1e3)):
+        if ns >= size:
+            return "%.2f %s" % (ns / size, unit)
+    return "%.2f ns" % ns
 
 def table_rows(family, fam, context):
     """Headers and formatted cells, shared by --table and the numbers report.
@@ -297,7 +303,7 @@ def table_rows(family, fam, context):
 
     headers = (
         list(fam["arg_names"])
-        + [label_for(family, c) for c in cols]
+        + [("time" if c == "real_time" else label_for(family, c)) for c in cols]
         + ["iters/call", "ns/iter", "cycles/iter", "cv%"]
     )
 
@@ -306,10 +312,12 @@ def table_rows(family, fam, context):
         cells = [str(v) for v in point["args"].values()]
         for col in cols:
             value = metric(point, "median", col)
-            cells.append(
-                "-" if value is None else "%.4f" % (value / AXIS_LABELS[col][1])
-            )
-
+            if value is None:
+                cells.append("-")
+            elif col == "real_time":
+                cells.append(format_time(value))
+            else:
+                cells.append("%.4f" % (value / AXIS_LABELS[col][1]))
         time = metric(point, "median", "real_time")
         if iters is None or time is None:
             cells += ["-", "-", "-"]
@@ -631,6 +639,114 @@ def plot_overlay(families, context, outdir, show, caches, reference):
 
 
 # --------------------------------------------------------------------------
+# CPU vs GPU: one family measured on both backends
+# --------------------------------------------------------------------------
+
+# A family benchmarked on both backends is registered twice, once per suffix
+# (BM_ghzStateCpu / BM_ghzStateGpu).  Every such pair gets one extra plot.
+CPU_SUFFIX = "Cpu"
+GPU_SUFFIX = "Gpu"
+
+
+def backend_pairs(families):
+    """[(stem, cpu_family, gpu_family)] for every stem measured on both."""
+    pairs = []
+    for family in families:
+        if family.endswith(CPU_SUFFIX):
+            stem = family[: -len(CPU_SUFFIX)]
+            if stem + GPU_SUFFIX in families:
+                pairs.append((stem, family, stem + GPU_SUFFIX))
+    return pairs
+
+
+def median_times(fam):
+    """{argument values: median real_time in ns} for one family."""
+    times = {}
+    for point in fam["points"]:
+        value = metric(point, "median", "real_time")
+        if value is not None:
+            times[tuple(point["args"].values())] = value
+    return times
+
+
+def plot_pair(stem, cpu_fam, gpu_fam, context, outdir, show):
+    """Left: both backends' times.  Right: GPU speedup = CPU time / GPU time.
+
+    Above 1 the GPU is faster; where the curve crosses 1 is the crossover.
+    Medians, like the tables, so the plot and numbers.md agree.  The last
+    argument is the x axis; any others are held fixed along one curve.
+    """
+    cpu_times = median_times(cpu_fam)
+    gpu_times = median_times(gpu_fam)
+    shared = sorted(set(cpu_times) & set(gpu_times))
+    if not shared:
+        return None
+
+    names = cpu_fam["arg_names"][:-1]
+    x_name = cpu_fam["arg_names"][-1]
+
+    # One curve per combination of the fixed arguments (all but the last).
+    curves = OrderedDict()
+    for key in shared:
+        curves.setdefault(key[:-1], []).append(key)
+
+    fig, (ax_time, ax_speed) = plt.subplots(1, 2, figsize=(11.0, 4.2))
+    xticks = sorted({key[-1] for key in shared})  # only sizes actually measured
+
+    for fixed, keys in curves.items():
+        fixed_label = ", ".join("%s=%s" % (n, v) for n, v in zip(names, fixed))
+        xs = [key[-1] for key in keys]
+
+        for backend, times in (("CPU", cpu_times), ("GPU", gpu_times)):
+            ax_time.plot(
+                xs,
+                [times[key] / 1e9 for key in keys],
+                marker="o",
+                label=("%s  %s" % (backend, fixed_label)).strip(),
+            )
+
+        speedups = [cpu_times[key] / gpu_times[key] for key in keys]
+        ax_speed.plot(xs, speedups, marker="o", label=fixed_label or None)
+        for x, s in zip(xs, speedups):
+            ax_speed.annotate(
+                "%.1f×" % s,
+                (x, s),
+                textcoords="offset points",
+                xytext=(0, 6),
+                ha="center",
+                fontsize=8,
+            )
+
+    ax_time.set_xticks(xticks)
+    ax_time.set_xlabel(x_name)
+    ax_time.set_ylabel("time (s)")
+    ax_time.set_yscale("log")
+    ax_time.set_title("time per run (median)")
+    ax_time.grid(True, which="both", alpha=0.3)
+    ax_time.legend(fontsize=8)
+
+    ax_speed.axhline(1.0, color="black", linestyle="--", linewidth=1.0)
+    ax_speed.set_ylim(0, ax_speed.get_ylim()[1] * 1.1)  # room for the labels
+    ax_speed.set_xticks(xticks)
+    ax_speed.set_xlabel(x_name)
+    ax_speed.set_ylabel("CPU time / GPU time")
+    ax_speed.set_title("GPU speedup (above 1 = GPU faster)")
+    ax_speed.grid(True, which="both", alpha=0.3)
+    if names:
+        ax_speed.legend(fontsize=8)
+
+    fig.suptitle("%s: CPU vs GPU   (%s)" % (stem, context.get("host_name", "")))
+    fig.tight_layout()
+
+    path = os.path.join(outdir, "%s_cpu_vs_gpu.png" % stem)
+    fig.savefig(path, dpi=150)
+    if show:
+        plt.show()
+    plt.close(fig)
+    return path
+
+
+# --------------------------------------------------------------------------
 
 
 def main():
@@ -695,6 +811,13 @@ def main():
         if opts.overlay:
             path = plot_overlay(
                 families, context, outdir, opts.show, opts.caches, opts.reference
+            )
+            if path:
+                print("wrote %s" % path)
+
+        for stem, cpu, gpu in backend_pairs(families):
+            path = plot_pair(
+                stem, families[cpu], families[gpu], context, outdir, opts.show
             )
             if path:
                 print("wrote %s" % path)

@@ -42,6 +42,20 @@ if(QSIM_BENCHMARK)
     COMMENT "Running benchmarks -> benchmarks/results/latest.json"
     VERBATIM)
   add_dependencies(bench qsim_bench)
+
+  if(QSIM_USE_CUDA)
+    add_custom_target(bench-gpu
+      COMMAND $<TARGET_FILE:qsim_bench>
+              "--benchmark_filter=(Cpu|Gpu)/"
+              --benchmark_min_warmup_time=2
+              --benchmark_repetitions=5
+              --benchmark_report_aggregates_only=true
+              --benchmark_out_format=json
+              --benchmark_out=${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/results/latest.json
+      COMMENT "Running CPU vs GPU benchmarks -> benchmarks/results/latest.json"
+      VERBATIM)
+    add_dependencies(bench-gpu qsim_bench)
+  endif()
 endif()
 
 
@@ -102,6 +116,9 @@ target_link_libraries(qsim_tests PRIVATE qsim_core GTest::gtest_main nlohmann_js
 
 if(QSIM_BENCHMARK)
   add_executable(qsim_bench benchmarks/gate_bench.cpp benchmarks/circuit_bench.cpp benchmarks/roofline_bench.cpp)
+  if(QSIM_USE_CUDA)
+    target_sources(qsim_bench PRIVATE benchmarks/gpu/circuit_bench.cpp)
+  endif()
   target_compile_options(qsim_bench PRIVATE -Wall -Wextra)
   target_link_libraries(qsim_bench PRIVATE qsim_core benchmark::benchmark_main)
 endif()
