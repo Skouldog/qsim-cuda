@@ -34,6 +34,12 @@ This log will document every benchmark run. It acts as a basis for further optim
   - [Eco cores](#eco-cores)
   - [Guard Clause](#guard-clause)
 - [2026-10-28 - CPU OpenMP with guard clause](#2026-10-28---cpu-openmp-with-guard-clause)
+- [2026-12-05 - Naive GPU Benchmark](#2026-12-05---naive-gpu-benchmark)
+  - [Setup](#setup-1)
+  - [CPU-GPU Crossover](#cpu-gpu-crossover)
+  - [Speedup comparison](#speedup-comparison)
+  - [GPU time analysis](#gpu-time-analysis)
+  - [Future](#future)
 
 
 
@@ -689,5 +695,145 @@ We do not pin any CPU cores anymore, which gives us the same setup as our OpenMP
 Notes: 
 - We use multithreading from qubits 15 onwards. This makes our CNOT gate at 15 qubits slower than our single core implementation. We accept this tradeoff to have a clear threshold for all functions.
 - Our multi-thread rows are noisier than the single-thread benchmarks, reaching up to 11% cv for our two gates. We suspect the laptop's power and thermal limits for this. 
+
+## 2026-12-05 - Naive GPU Benchmark
+
+
+1. Crossover: the qubit count where the GPU starts winning, and the speedup at 28 qubits, for both circuits.
+2. Where the GPU time goes (nsys, 28 qubits): copies vs kernels for GHZ and random. Note that nsys ran in a separate session on 2026-12-06.
+3. Why GHZ gets 2.5× and random gets 29×: section 5 gives you the answer.
+4. Next: what this means for Phase 3.
+
+git sha: 03ea9f84847b8ecc630e9e38fd3efe98b1b50bca
+
+All numbers can be found in [numbers.md](../benchmarks/results/2026-12-05-t4-cpu-vs-gpu-naive/numbers.md).
+
+### Setup
+
+We run all our gpu code on Kaggle on Nvidia T4, to keep all tests on the same machine we also use kaggle's cpu for the crossover comparison.
+
+cpu: 
+- cpus: 4 @ 2000 MHz (nominal)
+- cpu_scaling_enabled: False
+- cache: L1 Data, 32.0 KiB, shared by 2
+- cache: L1 Instruction, 32.0 KiB, shared by 2
+- cache: L2 Unified, 1024.0 KiB, shared by 2
+- cache: L3 Unified, 39424.0 KiB, shared by 4
+
+gpu: 
+- nvidia Tesla T4
+
+The benchmark run end-to-end, measuring allocations, copying and gate operations.
+We also analyze the 28 qubit runs deeper with nsys. 
+28 qubits = 2^28 * 16 Byte = 4GiB, this fits well within the T4's 15 GiB Memory.
+
+
+### CPU-GPU Crossover
+
+
+
+As with our OpenMP-Cpu implementation we know that we get overhead from implementing multiple cores. Our gpu occurs overhead aswell from reserving, copying memory and launching the kernels. This crossover seems to happen between 10 and 14 for our GHZ State. For our 100-gate circuit the gpu is already faster at 10 qubits(the smallest size we have measured).
+
+| function | qubits | time      |
+| -------- | ------ | --------- |
+| GHZ_CPU  | 10     | 37.42 µs  |
+| GHZ_CPU  | 14     | 453.89 µs |
+| GHZ_GPU  | 10     | 199.43 µs |
+| GHZ_GPU  | 14     | 344.06 µs |
+
+| function | qubits | time      |
+| -------- | ------ | --------- |
+| Rnd_CPU  | 10     | 1.40ms    |
+| Rnd_CPU  | 14     | 20.52ms   |
+| Rnd_GPU  | 10     | 634.62 µs |
+| Rnd_GPU  | 14     | 787.28 µs |
+
+
+
+
+### Speedup comparison
+
+![Random circuit, Speedup comparison](../benchmarks/results/2026-12-05-t4-cpu-vs-gpu-naive/BM_rndCircuit_cpu_vs_gpu.png)
+
+With our 100 gate random circuit, the gpu backend clearly outperforms our cpu backend. Even with smaller states such as 10 qubits we outperform the cpu version by 2.2x. This perferomance increase climbs up to 29x. Interestingly the performance increase seems to spike fast to roughly 28x and plateus. 
+
+This plateu is an indication, that we are what ? what does it indicate
+
+![Ghz State, Speedup comparison](../benchmarks/results/2026-12-05-t4-cpu-vs-gpu-naive/BM_ghzState_cpu_vs_gpu.png)
+
+In stark contrast the ghz state does not seem to benefit as much from our cuda implementation as our random gates. 
+In our 10 qubits state we are considerably slower (0.2x) and for bigger states we plateu at 2.5x speed. 
+Which is a considerable increase in performance but seems marginal compared to our previous performance gains. 
+
+The main reason for this is our high copying cost. We will analyze this further with nsys
+
+
+
+
+
+### GPU time analysis
+
+Note: The nsys check was recorded on a sepearte run, with the same parameters, without any code changes on a 28 qubit state.
+
+Using nsys we can look deeper at how our time was spend in our [ghz-gpu](../benchmarks/results/2026-12-05-t4-cpu-vs-gpu-naive/nsys-ghz28-stats.txt) run and [random-circuit-gpu](../benchmarks/results/2026-12-05-t4-cpu-vs-gpu-naive/nsys-rnd28-stats.txt)run.
+
+We can clearly see that our cnot kernel is faster than oursingle qubit kernel.
+18.70 ms vs 42.66 ms (2.28x). 
+
+
+
+Our copying cost is 1.02s(device to host) and 0.995s(host to device)
+Making the total cost of our run
+
+| function            | time   |
+| ------------------- | ------ |
+| Copy Host to Device | 0.995s |
+| H-gate              | 0.048s |
+| (n-1)cnot gates     | 0.540s |
+| Copy Device to host | 1.02s  |
+|                     |        |
+| Total               | 2.603s |
+
+
+Our random circuit has a smiliar shape with more gates
+
+
+| function              | time   |
+| --------------------- | ------ |
+| Copy Host to Device   | 0.922s |
+| 87 single-qubit gates | 3.801s |
+| 13 cnot gates         | 0.250s |
+| Copy Device to Host   | 0.958s |
+|                       |        |
+| Total                 | 5.931s |
+
+Looking at memory moved we see numbers such as
+Single qubit: 2^28 * 16B * 2 = 8 GiB in 42.36ms
+This 188.86 GiB/s = 202.70 GB/s roughly 63% of our maximum bandwidth (320 GB/s)
+
+Cnot qubit: 2^28 * 16B * 2 * 0.5 = 4 GiB in 18.81ms
+This 212.65 GiB/s = 228.33 GB/s roughly 71% of our maximum bandwidth (320 GB/s)
+
+Both kernel bandwidth limits are similar eventhough they differ strongly in compute consumption this is a clear indicator that we are heavly memory bound.
+
+We can also see that copying our states is time consuming and this also explains the minor performance gains in our ghz state comparison with our cpu, since our tax for the intial setup is so high. 
+
+
+
+
+### Future
+
+This benchmark marks the finish of our naive gpu backend and serves as a basis for future optimazations. Having looked at the numbers a few things stand out to optimize. 
+
+1. The copying from host and device seems very hard and would be a good thing to optimize since it will benefit every future run, this might also be the hardest since the reality is we have to copy the state which is limited by bandwidth. 
+
+2. Cnot Gate: The cnot gate expereinces warp divergence, seeing that we know which qubits have to be swapped we should be possible to avoid the warp divergence all together with good index maths.
+   This is also a good step to look at other qubit indexing and whether we can gain performance improvemnts by changing the access layouts for single qubit gates. As we remeber from our cpu h gate test we saw a performance increase once we worked with indicies which were far enough apart. 
+
+
+3. Try different thread and block sizes. We started our naive run with 256 threads per block, we simply chose this as a default value without measuring it.
+
+
+4. Float vs double. Currently we are working exclusevily with double values, we should try to see whether floats will still give accurate results and a performance increase. Since its half of the memory this should provide a great boost but might muddle our states too much.
 
 
