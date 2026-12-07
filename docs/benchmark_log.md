@@ -698,21 +698,15 @@ Notes:
 
 ## 2026-12-05 - Naive GPU Benchmark
 
-
-1. Crossover: the qubit count where the GPU starts winning, and the speedup at 28 qubits, for both circuits.
-2. Where the GPU time goes (nsys, 28 qubits): copies vs kernels for GHZ and random. Note that nsys ran in a separate session on 2026-12-06.
-3. Why GHZ gets 2.5× and random gets 29×: section 5 gives you the answer.
-4. Next: what this means for Phase 3.
-
 git sha: 03ea9f84847b8ecc630e9e38fd3efe98b1b50bca
 
 All numbers can be found in [numbers.md](../benchmarks/results/2026-12-05-t4-cpu-vs-gpu-naive/numbers.md).
 
 ### Setup
 
-We run all our gpu code on Kaggle on Nvidia T4, to keep all tests on the same machine we also use kaggle's cpu for the crossover comparison.
+We run all our GPU code on Kaggle on an NVIDIA T4. To keep all tests on the same machine, we also use Kaggle's CPU for the crossover comparison.
 
-cpu: 
+CPU: 
 - cpus: 4 @ 2000 MHz (nominal)
 - cpu_scaling_enabled: False
 - cache: L1 Data, 32.0 KiB, shared by 2
@@ -720,19 +714,18 @@ cpu:
 - cache: L2 Unified, 1024.0 KiB, shared by 2
 - cache: L3 Unified, 39424.0 KiB, shared by 4
 
-gpu: 
-- nvidia Tesla T4
+GPU: 
+- NVIDIA Tesla T4
 
-The benchmark run end-to-end, measuring allocations, copying and gate operations.
-We also analyze the 28 qubit runs deeper with nsys. 
-28 qubits = 2^28 * 16 Byte = 4GiB, this fits well within the T4's 15 GiB Memory.
+The benchmarks run end-to-end, measuring allocations, copying and gate operations.
+We also analyze the 28-qubit runs deeper with nsys. 
+28 qubits = 2^28 * 16 Byte = 4 GiB, this fits well within the T4's 15 GiB memory.
 
+Note: The nsys check was recorded on a separate run, with the same parameters, without any code changes on a 28-qubit state.
 
 ### CPU-GPU Crossover
 
-
-
-As with our OpenMP-Cpu implementation we know that we get overhead from implementing multiple cores. Our gpu occurs overhead aswell from reserving, copying memory and launching the kernels. This crossover seems to happen between 10 and 14 for our GHZ State. For our 100-gate circuit the gpu is already faster at 10 qubits(the smallest size we have measured).
+As with our OpenMP-CPU implementation, we know that we get overhead from implementing multiple cores. Our GPU incurs overhead as well from reserving, copying memory and launching the kernels. This crossover seems to happen between 10 and 14 qubits for our GHZ state. For our 100-gate circuit the GPU is already faster at 10 qubits (the smallest size we have measured).
 
 | function | qubits | time      |
 | -------- | ------ | --------- |
@@ -743,97 +736,111 @@ As with our OpenMP-Cpu implementation we know that we get overhead from implemen
 
 | function | qubits | time      |
 | -------- | ------ | --------- |
-| Rnd_CPU  | 10     | 1.40ms    |
-| Rnd_CPU  | 14     | 20.52ms   |
+| Rnd_CPU  | 10     | 1.40 ms   |
+| Rnd_CPU  | 14     | 20.52 ms  |
 | Rnd_GPU  | 10     | 634.62 µs |
 | Rnd_GPU  | 14     | 787.28 µs |
 
-
-
-
-### Speedup comparison
+### End-to-end speedup
 
 ![Random circuit, Speedup comparison](../benchmarks/results/2026-12-05-t4-cpu-vs-gpu-naive/BM_rndCircuit_cpu_vs_gpu.png)
 
-With our 100 gate random circuit, the gpu backend clearly outperforms our cpu backend. Even with smaller states such as 10 qubits we outperform the cpu version by 2.2x. This perferomance increase climbs up to 29x. Interestingly the performance increase seems to spike fast to roughly 28x and plateus. 
+With our 100-gate random circuit, the GPU backend clearly outperforms our CPU backend. Even with smaller states such as 10 qubits, we outperform the CPU version by 2.2x. This performance increase climbs up to 29x then goes back down to 28x where it plateaus. 
 
-This plateu is an indication, that we are what ? what does it indicate
+![GHZ state, Speedup comparison](../benchmarks/results/2026-12-05-t4-cpu-vs-gpu-naive/BM_ghzState_cpu_vs_gpu.png)
 
-![Ghz State, Speedup comparison](../benchmarks/results/2026-12-05-t4-cpu-vs-gpu-naive/BM_ghzState_cpu_vs_gpu.png)
+In stark contrast, the GHZ state does not seem to benefit as much from our CUDA implementation as our random gates. 
+In our 10-qubit state, we are considerably slower (0.2x) and for bigger states we plateau at 2.5x speed. 
+This is a considerable increase in performance but seems marginal compared to our random circuit performance gains. 
 
-In stark contrast the ghz state does not seem to benefit as much from our cuda implementation as our random gates. 
-In our 10 qubits state we are considerably slower (0.2x) and for bigger states we plateu at 2.5x speed. 
-Which is a considerable increase in performance but seems marginal compared to our previous performance gains. 
+We will analyze this further in the [why section](#why-ghz-gets-25x-and-random-28x).
 
-The main reason for this is our high copying cost. We will analyze this further with nsys
+The random circuit as well as the GHZ state plateaus after an initial spike in performance. This suggests that every run has a fixed cost plus costs that grow with the state size.
 
+| qubits | state growth | CPU time  | CPU growth | GPU time  | GPU growth | speedup |
+| ------ | ------------ | --------- | ---------- | --------- | ---------- | ------- |
+| 10     | -            | 1.40 ms   | -          | 634.62 µs | -          | 2.2x    |
+| 14     | 16x          | 20.52 ms  | 14.7x      | 787.28 µs | 1.24x      | 26.1x   |
+| 18     | 16x          | 162.53 ms | 7.9x       | 5.69 ms   | 7.2x       | 28.6x   |
+| 22     | 16x          | 2.61 s    | 16.1x      | 90.24 ms  | 15.9x      | 28.9x   |
+| 24     | 4x           | 10.50 s   | 4.02x      | 363.53 ms | 4.03x      | 28.9x   |
+| 26     | 4x           | 41.88 s   | 3.99x      | 1.45 s    | 3.99x      | 28.9x   |
+| 28     | 4x           | 167.92 s  | 4.01x      | 5.91 s    | 4.08x      | 28.4x   |
 
+The fixed cost seems to stop mattering at 22 qubits. Each qubit doubles the size of our state, so 2 qubits make our state 4x bigger. This 4x growth shows up in our GPU and CPU time.
+Once the fixed costs don't matter we see a performance gain of roughly 28x. This includes the copying.
 
+### Where the GPU time goes (nsys, 28 qubits)
 
+Using nsys we can look deeper at how our time was spent in our [ghz-gpu](../benchmarks/results/2026-12-05-t4-cpu-vs-gpu-naive/nsys-ghz28-stats.txt) run and [random-circuit-gpu](../benchmarks/results/2026-12-05-t4-cpu-vs-gpu-naive/nsys-rnd28-stats.txt) run.
 
-### GPU time analysis
-
-Note: The nsys check was recorded on a sepearte run, with the same parameters, without any code changes on a 28 qubit state.
-
-Using nsys we can look deeper at how our time was spend in our [ghz-gpu](../benchmarks/results/2026-12-05-t4-cpu-vs-gpu-naive/nsys-ghz28-stats.txt) run and [random-circuit-gpu](../benchmarks/results/2026-12-05-t4-cpu-vs-gpu-naive/nsys-rnd28-stats.txt)run.
-
-We can clearly see that our cnot kernel is faster than oursingle qubit kernel.
-18.70 ms vs 42.66 ms (2.28x). 
-
-
-
-Our copying cost is 1.02s(device to host) and 0.995s(host to device)
-Making the total cost of our run
+Our copying cost is 1.02s (device to host) and 0.995s (host to device), making the total cost of our run:
 
 | function            | time   |
 | ------------------- | ------ |
 | Copy Host to Device | 0.995s |
 | H-gate              | 0.048s |
-| (n-1)cnot gates     | 0.540s |
-| Copy Device to host | 1.02s  |
+| (n-1) CNOT gates    | 0.540s |
+| Copy Device to Host | 1.02s  |
 |                     |        |
 | Total               | 2.603s |
 
-
-Our random circuit has a smiliar shape with more gates
-
+Our random circuit has a similar shape with more gates.
 
 | function              | time   |
 | --------------------- | ------ |
 | Copy Host to Device   | 0.922s |
 | 87 single-qubit gates | 3.801s |
-| 13 cnot gates         | 0.250s |
+| 13 CNOT gates         | 0.250s |
 | Copy Device to Host   | 0.958s |
 |                       |        |
 | Total                 | 5.931s |
 
-Looking at memory moved we see numbers such as
-Single qubit: 2^28 * 16B * 2 = 8 GiB in 42.36ms
-This 188.86 GiB/s = 202.70 GB/s roughly 63% of our maximum bandwidth (320 GB/s)
+### Kernels are memory bound
 
-Cnot qubit: 2^28 * 16B * 2 * 0.5 = 4 GiB in 18.81ms
-This 212.65 GiB/s = 228.33 GB/s roughly 71% of our maximum bandwidth (320 GB/s)
+Looking at the memory moved, we see numbers such as
+Single qubit: 2^28 * 16B * 2 = 8 GiB in 42.38 ms
+This is 188.77 GiB/s = 202.69 GB/s, roughly 63% of our maximum bandwidth (320 GB/s)
 
-Both kernel bandwidth limits are similar eventhough they differ strongly in compute consumption this is a clear indicator that we are heavly memory bound.
+CNOT gate: 2^28 * 16B * 2 * 0.5 = 4 GiB in 18.81 ms
+This is 212.65 GiB/s = 228.33 GB/s, roughly 71% of our maximum bandwidth (320 GB/s)
 
-We can also see that copying our states is time consuming and this also explains the minor performance gains in our ghz state comparison with our cpu, since our tax for the intial setup is so high. 
+Our two kernels do different amounts of arithmetic, yet they reach similar bandwidth. The CNOT moves half the bytes in roughly half the time (2.25x). The time goes with the bytes, not with the compute intensity. This is a clear indicator that we are memory bound.
 
+### Why GHZ gets 2.5x and random 28x
 
+Note: The CPU times were calculated by looking at the total run times and solving the two equations for the variables (s = single-qubit gate, c = CNOT gate). These contain only average costs per gate; the setup was outside the measured loop.
 
+```
+1s + 27c = 6.15s
+87s + 13c = 167.92s 
+``` 
+
+| gate         | bytes moved | CPU time | GPU time | speedup | CPU bandwidth | GPU bandwidth |
+| ------------ | ----------- | -------- | -------- | ------- | ------------- | ------------- |
+| single-qubit | 8.6 GB      | 1.907 s  | 42.38 ms | 45x     | 4.5 GB/s      | 203 GB/s      |
+| CNOT         | 4.3 GB      | 0.157 s  | 18.81 ms | 8.4x    | 27 GB/s       | 228 GB/s      |
+| ratio        | 2x          | 12x      | 2.3x     |         |               |               |
+
+The single-qubit gate is arithmetic bound in our CPU backend, whereas the CNOT gate nearly runs at memory speed. 
+The GPU gates are both memory bound. So the CNOT gate only profits from the bandwidth gains: 228 / 27 = 8.4x.
+
+| circuit | single / CNOT | CPU time | GPU kernels | kernel speedup | GPU copies     | GPU total | speedup |
+| ------- | ------------- | -------- | ----------- | -------------- | -------------- | --------- | ------- |
+| GHZ     | 1 / 27        | 6.15 s   | 0.588 s     | 10.5x          | 2.015 s (77%)  | 2.46 s    | 2.5x    |
+| Random  | 87 / 13       | 167.92 s | 4.051 s     | 41.5x          | 1.880 s (32%)  | 5.91 s    | 28.4x   |
+
+One reason the GHZ state only gets a 2.5x increase is its composition. It mainly consists of CNOT gates which are 8.4x faster on the GPU compared to the 45x speedup of single-qubit gates. In addition, this 10.5x kernel speedup gets weighed down by the GPU copying which takes 77% of our total GHZ state time. 
 
 ### Future
 
-This benchmark marks the finish of our naive gpu backend and serves as a basis for future optimazations. Having looked at the numbers a few things stand out to optimize. 
+This benchmark marks the finish of our naive GPU backend and serves as a basis for future optimizations. Having looked at the numbers, a few things stand out to optimize. 
 
-1. The copying from host and device seems very hard and would be a good thing to optimize since it will benefit every future run, this might also be the hardest since the reality is we have to copy the state which is limited by bandwidth. 
+1. The copying from host and device seems very costly and would be a good thing to optimize since it will benefit every future run. We copy the vector currently with 4.3 GB/s compared to the theoretical maximum of 15.75 GB/s (PCIe 3.0 x16) in one direction.
+We should check how this speed compares once we pin our state in memory instead of having it in pageable memory.
 
-2. Cnot Gate: The cnot gate expereinces warp divergence, seeing that we know which qubits have to be swapped we should be possible to avoid the warp divergence all together with good index maths.
-   This is also a good step to look at other qubit indexing and whether we can gain performance improvemnts by changing the access layouts for single qubit gates. As we remeber from our cpu h gate test we saw a performance increase once we worked with indicies which were far enough apart. 
-
+2. Qubit indexing: We can check whether we can gain performance improvements by changing the access layouts for single-qubit gates. As we remember from our CPU H-gate test we saw a performance increase once we worked with indices which were far enough apart. 
 
 3. Try different thread and block sizes. We started our naive run with 256 threads per block, we simply chose this as a default value without measuring it.
 
-
-4. Float vs double. Currently we are working exclusevily with double values, we should try to see whether floats will still give accurate results and a performance increase. Since its half of the memory this should provide a great boost but might muddle our states too much.
-
-
+4. Float vs double. Currently we are working exclusively with double values, we should try to see whether floats will still give accurate results and a performance increase. Since it's half of the memory, this should provide a great boost but might muddle our states too much.
