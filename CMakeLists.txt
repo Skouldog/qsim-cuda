@@ -54,6 +54,23 @@ if(QSIM_BENCHMARK)
       COMMENT "Running GPU benchmarks -> benchmarks/results/latest.json"
       VERBATIM)
     add_dependencies(bench-gpu qsim_bench)
+    add_custom_target(nsys-gpu
+      COMMAND nsys profile --force-overwrite=true --output=nsys-ghz28
+              $<TARGET_FILE:qsim_bench>
+              "--benchmark_filter=ghzStateGpu/qubits:28/"
+              --benchmark_min_time=1x
+      COMMAND nsys stats --force-export=true nsys-ghz28.nsys-rep
+              > ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/results/nsys-ghz28-stats.txt
+      COMMAND nsys profile --force-overwrite=true --output=nsys-rnd28
+              $<TARGET_FILE:qsim_bench>
+              "--benchmark_filter=rndCircuitGpu/.*qubits:28/"
+              --benchmark_min_time=1x
+      COMMAND nsys stats --force-export=true nsys-rnd28.nsys-rep
+              > ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/results/nsys-rnd28-stats.txt
+      WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+      COMMENT "Profiling GPU benchmarks at 28 qubits -> benchmarks/results/nsys-*.txt"
+      VERBATIM)
+    add_dependencies(nsys-gpu qsim_bench)
   endif()
 endif()
 
