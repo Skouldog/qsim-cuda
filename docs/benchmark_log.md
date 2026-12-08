@@ -844,3 +844,24 @@ We should check how this speed compares once we pin our state in memory instead 
 3. Try different thread and block sizes. We started our naive run with 256 threads per block, we simply chose this as a default value without measuring it.
 
 4. Float vs double. Currently we are working exclusively with double values, we should try to see whether floats will still give accurate results and a performance increase. Since it's half of the memory, this should provide a great boost but might muddle our states too much.
+
+
+
+## 2026-12-08 - Block Size Sweep GPU
+
+Summary:
+
+### Hypothesis
+
+The T4 comes with 7.5 compute capability.
+Warp sizes are 32 with a maximum amount of 32 warps per streaming multiprocessor and a maximum of 16 blocks.
+
+This means that block size 32 would hit the block limit of 16 but only provides us with 16 warps, this equals to 512 threads in our SM even though it can handle 1024 concurrent threads. 
+Our kernels are memory bound, so speed depends on how much of memory transfer bandwidth we can fill. 
+My prediction is because the SM is only half full we will see a performance decrease. The warps might not be able to fill the bandwidth, although if the 16 warps are enough to keep the SM busy and fill the full bandwidth there might not be a difference after all.
+
+For our other block sizes (64 to 1024) we will always fill the whole SM. 
+One thing here to keep in mind is that a block only gets swapped out once all of its warps and their threads finish. So my theory for the 1024 block size is that we will be slower as well. 
+We will wait for the last warps to finish while not being able to schedule warps with memory loads. We will drain our resident warps to zero instead of having them lined up for processing. Based on my intuition I'd say this might affect 512 block size as well, especially in the beginning the blocks might finish at the same time, draining our resident warps to 0. This might get better once the two blocks drift apart and the blocks get swapped out at different times. 
+For the other sizes 64, 128, 256 I think they will have similar performance to each other. 
+
