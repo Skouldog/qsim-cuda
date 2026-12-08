@@ -46,15 +46,31 @@ if(QSIM_BENCHMARK)
   if(QSIM_USE_CUDA)
     add_custom_target(bench-gpu
       COMMAND $<TARGET_FILE:qsim_bench>
-              "--benchmark_filter=(Cpu|Gpu)/"
+              "--benchmark_filter=(Gpu)/"
               --benchmark_min_warmup_time=2
-              --benchmark_repetitions=5
-              --benchmark_report_aggregates_only=true
+              --benchmark_repetitions=20
               --benchmark_out_format=json
               --benchmark_out=${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/results/latest.json
-      COMMENT "Running CPU vs GPU benchmarks -> benchmarks/results/latest.json"
+      COMMENT "Running GPU benchmarks -> benchmarks/results/latest.json"
       VERBATIM)
     add_dependencies(bench-gpu qsim_bench)
+    add_custom_target(nsys-gpu
+      COMMAND nsys profile --force-overwrite=true --output=nsys-ghz28
+              $<TARGET_FILE:qsim_bench>
+              "--benchmark_filter=ghzStateGpu/qubits:28/"
+              --benchmark_min_time=1x
+      COMMAND nsys stats --force-export=true nsys-ghz28.nsys-rep
+              > ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/results/nsys-ghz28-stats.txt
+      COMMAND nsys profile --force-overwrite=true --output=nsys-rnd28
+              $<TARGET_FILE:qsim_bench>
+              "--benchmark_filter=rndCircuitGpu/.*qubits:28/"
+              --benchmark_min_time=1x
+      COMMAND nsys stats --force-export=true nsys-rnd28.nsys-rep
+              > ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/results/nsys-rnd28-stats.txt
+      WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+      COMMENT "Profiling GPU benchmarks at 28 qubits -> benchmarks/results/nsys-*.txt"
+      VERBATIM)
+    add_dependencies(nsys-gpu qsim_bench)
   endif()
 endif()
 
