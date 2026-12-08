@@ -33,29 +33,43 @@ the JSON and every plot and report generated from it.
 """
 
 # --------------------------------------------------------------------------
-# The GPU workflow, in order.  Run everything from the project root.
+# The GPU workflow, one optimisation per branch.  Run from the project root.
 #
-# 1. measure on Kaggle (T4) -> benchmarks/results/latest.json
+# Laptop: branch from main (e.g. perf/block-size), change, test, push.
+#
+# Kaggle (T4), everything in ONE session so old and new share the machine:
+#
+# 1. baseline = main
+#    git checkout main && git pull
 #    cmake --preset benchmark-cuda
 #    cmake --build --preset benchmark-cuda --target bench-gpu
+#    cmake --build --preset benchmark-cuda --target nsys-gpu
+#    mkdir -p benchmarks/results/baseline
+#    mv benchmarks/results/latest.json benchmarks/results/nsys-*.txt \
+#       benchmarks/results/baseline/
+#
+# 2. new = your branch
+#    git checkout perf/block-size && git pull
+#    the same two cmake --build lines as in step 1
 #    nvidia-smi > benchmarks/results/nvidia-smi.txt
-#    then download both files into benchmarks/results/ on the laptop
 #
-# 2. the numbers, with the 95% CI of every median
-#    ./.venv/bin/python scripts/plot_benchmarks.py --table --no-plot
+# 3. verdicts + keep: prints old vs new and creates a dated folder with
+#    results.json, the nsys and nvidia-smi files, baseline/, numbers.md,
+#    compare.md and the plots
+#    python scripts/plot_benchmarks.py --save t4-block-size \
+#        --compare benchmarks/results/baseline/latest.json
 #
-# 3. did the change help?  compare against a baseline run
-#    ./.venv/bin/python scripts/plot_benchmarks.py --no-plot \
-#        --compare benchmarks/results/<baseline>/results.json
+# 4. one download: zip the folder, extract it inside benchmarks/results/
+#    on the laptop, commit it
+#    python -m zipfile -c /kaggle/working/run.zip \
+#        benchmarks/results/*-t4-block-size
 #
-# 4. keep the run under a label: a dated folder with results.json,
-#    numbers.md, compare.md and the plots; move nvidia-smi.txt in by hand
-#    ./.venv/bin/python scripts/plot_benchmarks.py --save t4-<label> \
-#        --compare benchmarks/results/<baseline>/results.json
+# Laptop, any time later:
+#    ./.venv/bin/python scripts/plot_benchmarks.py --table --no-plot \
+#        --results benchmarks/results/<run>/results.json
 #
 # Add --show to any of them to open a window instead of only writing files.
 # --------------------------------------------------------------------------
-
 import argparse
 import json
 import math
@@ -283,6 +297,20 @@ def make_run_dir(savedir, label, context):
     os.makedirs(path)
     return path
 
+def keep_run(results_path, outdir, notes=True):
+    """Copy a run's JSON into outdir as results.json.
+
+    With notes, also copy every .txt file lying next to the JSON: the
+    nvidia-smi output and the nsys stats that the CMake targets write.
+    """
+    os.makedirs(outdir, exist_ok=True)
+    shutil.copyfile(results_path, os.path.join(outdir, "results.json"))
+    if not notes:
+        return
+    folder = os.path.dirname(os.path.abspath(results_path))
+    for name in sorted(os.listdir(folder)):
+        if name.endswith(".txt"):
+            shutil.copyfile(os.path.join(folder, name), os.path.join(outdir, name))
 
 # --------------------------------------------------------------------------
 # text output
@@ -953,7 +981,13 @@ def main():
 
     if opts.save:
         outdir = make_run_dir(opts.savedir, opts.save, context)
-        shutil.copyfile(opts.results, os.path.join(outdir, "results.json"))
+        keep_run(opts.results, outdir)
+        if opts.compare:
+            # Only a baseline in its own folder has its own nsys files.
+            new_folder = os.path.dirname(os.path.abspath(opts.results))
+            old_folder = os.path.dirname(os.path.abspath(opts.compare))
+            baseline = os.path.join(outdir, "baseline")
+            keep_run(opts.compare, baseline, notes=old_folder != new_folder)
         print("keeping run in %s" % outdir)
     else:
         outdir = opts.outdir
