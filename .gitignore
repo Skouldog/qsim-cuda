@@ -25,4 +25,6 @@ notes.md
 
 # Benchmarks (irrelevant ones)
 benchmarks/results/latest.json
+benchmarks/results/nvidia-smi.txt
+
 benchmarks/results/latest/

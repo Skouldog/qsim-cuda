@@ -166,6 +166,7 @@ def load(path):
 
     families = OrderedDict()
     bigo = {}
+    raw = {}  # (family, args) -> real_time of every single repetition
 
     for row in data["benchmarks"]:
         family, args = parse_run_name(row["run_name"])
@@ -182,6 +183,9 @@ def load(path):
             continue
 
         if aggregate not in STAT_ROWS:
+            if row.get("run_type") == "iteration":
+                key = (family, tuple(args.values()))
+                raw.setdefault(key, []).append(row["real_time"])
             continue  # raw per-repetition row
 
         fam = families.setdefault(
@@ -192,6 +196,8 @@ def load(path):
 
     for family, fam in families.items():
         fam["bigo"] = bigo.get(family)
+        for key, point in fam["points"].items():
+            point["runs"] = raw.get((family, key), [])
         fam["points"] = [fam["points"][k] for k in sorted(fam["points"])]
 
     return data["context"], families
@@ -201,6 +207,23 @@ def metric(point, stat, key):
     row = point.get(stat)
     return None if row is None else row.get(key)
 
+# Confidence interval of the median from ranks (Le Boudec), as recommended by
+# Hoefler & Belli, SC15, Sec. 3.1.3.  It does not assume a normal
+# distribution, but it needs more than 5 repetitions.
+CI_Z = 1.96  # 95 %
+
+
+def median_ci(values, z=CI_Z):
+    """(low, high) bounds of the median's 95% CI, or None if n <= 5."""
+    n = len(values)
+    if n <= 5:
+        return None
+    ordered = sorted(values)
+    low = math.floor((n - z * math.sqrt(n)) / 2)
+    high = math.ceil(1 + (n + z * math.sqrt(n)) / 2)
+    # For n = 6 or 7 the formula overshoots; min..max still covers >= 95 %.
+    low, high = max(low, 1), min(high, n)
+    return ordered[low - 1], ordered[high - 1]  # ranks count from 1
 
 def available_metrics(fam):
     """Which rate columns this family actually reported."""
@@ -305,6 +328,7 @@ def table_rows(family, fam, context):
         list(fam["arg_names"])
         + [("time" if c == "real_time" else label_for(family, c)) for c in cols]
         + ["iters/call", "ns/iter", "cycles/iter", "cv%"]
+        + ["reps", "95% CI", "ci±%"]
     )
 
     rows = []
@@ -330,6 +354,16 @@ def table_rows(family, fam, context):
 
         cv = metric(point, "cv", "real_time")
         cells.append("-" if cv is None else "%.1f" % (100 * cv))
+
+        reps = metric(point, "median", "repetitions")
+        cells.append("-" if reps is None else str(reps))
+        ci = median_ci(point["runs"])
+        if ci is None or time is None:
+            cells += ["-", "-"]
+        else:
+            low, high = ci
+            cells.append("%s .. %s" % (format_time(low), format_time(high)))
+            cells.append("%.1f" % (100 * max(time - low, high - time) / time))
         rows.append(cells)
 
     return headers, rows
@@ -382,6 +416,10 @@ def write_numbers_report(context, families, outdir):
     lines += [
         "",
         "Values are medians across repetitions; cv% is the spread.",
+        "`95% CI` is the confidence interval of the median time, from the",
+        "ranks of the raw repetitions (Le Boudec; Hoefler & Belli, SC15).",
+        "It assumes no distribution; `-` means no raw repetitions in the file",
+        "or 5 or fewer of them.  `ci±%` is its larger side relative to the median.",
         "`ns/iter` is time per innermost-loop iteration, the only column that",
         "is comparable across families -- GB/s and items/s follow per-family",
         "conventions.  `cycles/iter` multiplies it by the nominal clock above;",

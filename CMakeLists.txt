@@ -51,7 +51,7 @@ if(QSIM_BENCHMARK)
               --benchmark_repetitions=20
               --benchmark_out_format=json
               --benchmark_out=${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/results/latest.json
-      COMMENT "Running CPU vs GPU benchmarks -> benchmarks/results/latest.json"
+      COMMENT "Running GPU benchmarks -> benchmarks/results/latest.json"
       VERBATIM)
     add_dependencies(bench-gpu qsim_bench)
   endif()
