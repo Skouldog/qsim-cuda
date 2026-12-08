@@ -46,10 +46,9 @@ if(QSIM_BENCHMARK)
   if(QSIM_USE_CUDA)
     add_custom_target(bench-gpu
       COMMAND $<TARGET_FILE:qsim_bench>
-              "--benchmark_filter=(Cpu|Gpu)/"
+              "--benchmark_filter=(Gpu)/"
               --benchmark_min_warmup_time=2
-              --benchmark_repetitions=5
-              --benchmark_report_aggregates_only=true
+              --benchmark_repetitions=20
               --benchmark_out_format=json
               --benchmark_out=${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/results/latest.json
       COMMENT "Running CPU vs GPU benchmarks -> benchmarks/results/latest.json"
