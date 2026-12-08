@@ -3,46 +3,55 @@
     ./.venv/bin/python scripts/plot_benchmarks.py --list
     ./.venv/bin/python scripts/plot_benchmarks.py --table --no-plot
     ./.venv/bin/python scripts/plot_benchmarks.py
-    ./.venv/bin/python scripts/plot_benchmarks.py BM_ghzState --show
-    ./.venv/bin/python scripts/plot_benchmarks.py --overlay --caches
-    ./.venv/bin/python scripts/plot_benchmarks.py --save cpu-baseline
+    ./.venv/bin/python scripts/plot_benchmarks.py BM_ghzStateGpu --show
+    ./.venv/bin/python scripts/plot_benchmarks.py --compare OLD/results.json
+    ./.venv/bin/python scripts/plot_benchmarks.py --save t4-label
 
-Reads the JSON written by `cmake --build ... -t bench` and turns every
-benchmark family into a table and a plot, whatever arguments it was
-registered with.
+    ./.venv/bin/python scripts/plot_benchmarks.py --no-plot --compare benchmarks/results/2026-12-05-t4-cpu-vs-gpu-naive/results.json
+
+Reads the JSON written by the `bench-gpu` target (or `bench` for the CPU
+families) and turns every benchmark family into a table and a plot,
+whatever arguments it was registered with.
+
+Every run also writes numbers.md next to the plots: all measured rows with
+the median, its 95% confidence interval from the raw repetitions, and
+derived ns-per-iteration where known, so the benchmark log never cites a
+number this script cannot regenerate.
+
+--compare OLD_JSON puts an older run next to this one: old and new median,
+speedup old/new, and a verdict that only calls a change real when the two
+95% confidence intervals do not overlap (rule 7 of Hoefler & Belli, SC15).
+The same table goes into compare.md.
 
 --overlay additionally draws every family that is measured against qubit
 count onto one set of axes, so a ceiling family (see --reference) can be
 read against the curves it bounds.
 
-Every run also writes numbers.md next to the plots: all measured rows plus
-derived ns-per-iteration and approximate cycles, so the benchmark log never
-cites a number this script cannot regenerate.
-
 Without --save, plots land in a scratch directory and are overwritten every
 run.  With --save LABEL the run is kept: a dated folder is created holding
-the JSON and every plot generated from it.
+the JSON and every plot and report generated from it.
 """
 
 # --------------------------------------------------------------------------
-# The whole workflow, in order.  Run everything from the project root.
+# The GPU workflow, in order.  Run everything from the project root.
 #
-# 1. measure -> benchmarks/results/latest.json   (takes a few minutes)
-#    Needs a Release configure with QSIM_BENCHMARK=ON, otherwise the
-#    `bench` target does not exist at all.
-#    cmake --build build --target bench
+# 1. measure on Kaggle (T4) -> benchmarks/results/latest.json
+#    cmake --preset benchmark-cuda
+#    cmake --build --preset benchmark-cuda --target bench-gpu
+#    nvidia-smi > benchmarks/results/nvidia-smi.txt
+#    then download both files into benchmarks/results/ on the laptop
 #
-# 2. what is in the run
-#    ./.venv/bin/python scripts/plot_benchmarks.py --list
-#
-# 3. the raw numbers
+# 2. the numbers, with the 95% CI of every median
 #    ./.venv/bin/python scripts/plot_benchmarks.py --table --no-plot
 #
-# 4. plots, including the roofline comparison
-#    ./.venv/bin/python scripts/plot_benchmarks.py --overlay --caches
+# 3. did the change help?  compare against a baseline run
+#    ./.venv/bin/python scripts/plot_benchmarks.py --no-plot \
+#        --compare benchmarks/results/<baseline>/results.json
 #
-# 5. same, but keep this run under a label
-#    ./.venv/bin/python scripts/plot_benchmarks.py --overlay --caches --save cpu-baseline
+# 4. keep the run under a label: a dated folder with results.json,
+#    numbers.md, compare.md and the plots; move nvidia-smi.txt in by hand
+#    ./.venv/bin/python scripts/plot_benchmarks.py --save t4-<label> \
+#        --compare benchmarks/results/<baseline>/results.json
 #
 # Add --show to any of them to open a window instead of only writing files.
 # --------------------------------------------------------------------------
@@ -457,6 +466,114 @@ def write_numbers_report(context, families, outdir):
 
 
 # --------------------------------------------------------------------------
+# comparing two runs (--compare)
+# --------------------------------------------------------------------------
+
+
+def describe_run(path, context):
+    """One line saying which file, machine and commit a run came from."""
+    return "%s (host %s, %s, %s)" % (
+        path,
+        context.get("host_name"),
+        context.get("date"),
+        context.get("library_version"),
+    )
+
+
+def compare_verdict(old_ci, new_ci):
+    """Rule 7 of Hoefler & Belli: only non-overlapping CIs count as a change."""
+    if old_ci is None or new_ci is None:
+        return "no CI"
+    if new_ci[1] < old_ci[0]:
+        return "faster"
+    if new_ci[0] > old_ci[1]:
+        return "slower"
+    return "same"
+
+
+def compare_rows(old_fam, new_fam):
+    """Headers and cells for every point measured in both runs."""
+    headers = list(new_fam["arg_names"]) + ["old", "new", "speedup", "verdict"]
+    old_points = {tuple(p["args"].items()): p for p in old_fam["points"]}
+
+    rows = []
+    for point in new_fam["points"]:
+        old = old_points.get(tuple(point["args"].items()))
+        if old is None:
+            continue
+        old_time = metric(old, "median", "real_time")
+        new_time = metric(point, "median", "real_time")
+        if old_time is None or new_time is None:
+            continue
+        verdict = compare_verdict(median_ci(old["runs"]), median_ci(point["runs"]))
+        rows.append(
+            [str(v) for v in point["args"].values()]
+            + [
+                format_time(old_time),
+                format_time(new_time),
+                "%.2fx" % (old_time / new_time),
+                verdict,
+            ]
+        )
+    return headers, rows
+
+
+def compare_report(old_path, new_path, families, outdir):
+    """Print old vs new per point and write the same into compare.md."""
+    old_context, old_families = load(old_path)
+    new_context = load(new_path)[0]
+    lines = [
+        "# Comparison",
+        "",
+        "Generated by scripts/plot_benchmarks.py -- do not edit by hand.",
+        "",
+        "- old: %s" % describe_run(old_path, old_context),
+        "- new: %s" % describe_run(new_path, new_context),
+        "",
+        "`old` and `new` are median times.  `speedup` = old / new, so above 1x",
+        "means the new run is faster.  `verdict` follows rule 7 of Hoefler &",
+        "Belli (SC15): `faster` or `slower` only if the 95% CIs of the two",
+        "medians do not overlap, `same` if they overlap, `no CI` if either run",
+        "has 5 or fewer raw repetitions.",
+        "",
+    ]
+    print("\nold: %s" % describe_run(old_path, old_context))
+    print("new: %s" % describe_run(new_path, new_context))
+
+    for family, new_fam in families.items():
+        old_fam = old_families.get(family)
+        if old_fam is None:
+            continue
+        headers, rows = compare_rows(old_fam, new_fam)
+        if not rows:
+            continue
+
+        widths = [
+            max(len(headers[i]), max(len(r[i]) for r in rows))
+            for i in range(len(headers))
+        ]
+        header_line = "  ".join(h.rjust(w) for h, w in zip(headers, widths))
+        print("\n%s" % family)
+        print(header_line)
+        print("-" * len(header_line))
+        for row in rows:
+            print("  ".join(c.rjust(w) for c, w in zip(row, widths)))
+
+        lines.append("## %s" % family)
+        lines.append("")
+        lines.append("| " + " | ".join(headers) + " |")
+        lines.append("|" + "|".join(" ---: " for _ in headers) + "|")
+        for row in rows:
+            lines.append("| " + " | ".join(row) + " |")
+        lines.append("")
+
+    path = os.path.join(outdir, "compare.md")
+    with open(path, "w") as handle:
+        handle.write("\n".join(lines) + "\n")
+    return path
+
+
+# --------------------------------------------------------------------------
 # plotting
 # --------------------------------------------------------------------------
 
@@ -786,7 +903,6 @@ def plot_pair(stem, cpu_fam, gpu_fam, context, outdir, show):
 
 # --------------------------------------------------------------------------
 
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("families", nargs="*", help="only these (default: all)")
@@ -808,6 +924,11 @@ def main():
         "--reference",
         default=DEFAULT_REFERENCE,
         help="family treated as the ceiling in the overlay",
+    )
+    parser.add_argument(
+        "--compare",
+        metavar="OLD_JSON",
+        help="compare against an older run, e.g. a saved results.json",
     )
     opts = parser.parse_args()
 
@@ -840,6 +961,10 @@ def main():
 
     report = write_numbers_report(context, families, outdir)
     print("wrote %s" % report)
+
+    if opts.compare:
+        path = compare_report(opts.compare, opts.results, families, outdir)
+        print("wrote %s" % path)
 
     if not opts.no_plot:
         for family, fam in families.items():
