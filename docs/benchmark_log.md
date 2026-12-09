@@ -865,3 +865,81 @@ One thing here to keep in mind is that a block only gets swapped out once all of
 We will wait for the last warps to finish while not being able to schedule warps with memory loads. We will drain our resident warps to zero instead of having them lined up for processing. Based on my intuition I'd say this might affect 512 block size as well, especially in the beginning the blocks might finish at the same time, draining our resident warps to 0. This might get better once the two blocks drift apart and the blocks get swapped out at different times. 
 For the other sizes 64, 128, 256 I think they will have similar performance to each other. 
 
+
+
+
+
+### Change
+
+With this run we want to analyse how different block sizes affect our run speed. For this we made the block size a CMake variable and test the block sizes 32, 64, 128, 512 and 1024 against our default value 256.
+We benchmarked the ghz-state and our 100 random gate circuit.
+
+### Setup
+- Baseline: main @ 380c830; new: perf/block-size @ 102ed54, same Kaggle session
+- GPU and host: nvidia-smi.txt and host `28648223e33c`
+- Method as in the [2026-12-05 entry](#2026-12-05---naive-gpu-benchmark); deviations: we ran the control group (256 block size) one hour after the baseline, nsys only ran on 28 qubit stats with one iteration.
+- Data: [benchmarks/results/2026-12-08-t4-block-size/](../benchmarks/results/2026-12-08-t4-block-size/)
+
+### Results
+
+Block size 256 (control test):
+We ran this test to check whether the branch would have the same results as our main baseline.
+
+GHZ state: 10 qubits run slightly faster with 1.02x increase, the other sizes ran at similar speeds. We can see a range of 3% from our original run which suggests a slight drift in runs. 
+
+This noise drift persists in our random circuit and suggests that we consider a 3% drift as noise from our baseline.
+
+The code is identical, yet 10 and 14 qubits seem slower and 28 qubits faster. Our confidence interval can only see noise within one run and not noise which stems from the runs being 1 hour apart. 
+
+Block Size 32: 
+GHZ state: no difference across all qubits.
+
+Random circuit: For lower qubits we see an increase in performance especially 10 qubits (1.48x faster) and 14 qubits (1.05x faster).
+The qubits 18 and 22 stay the same.
+For big states – 24,26,28 we see a performance decrease of 1%. This drop is well within our drift range and might be just due to noise.
+
+
+Block Size 64:
+GHZ state: no difference across all qubits.
+Random circuit: 10 qubits is faster with a 1.45x increase, all other states report the same performance as our baseline (256 threads) within drift.
+
+
+Block Size 128:
+GHZ state: no difference across all qubits.
+
+Random circuit: 10 qubits is faster with a 1.3x increase, the rest is the same speed. 
+28 qubits is marginally faster (6.00 s vs. 5.98 s), this is within our drift. 
+
+
+Block Size 512: 
+
+GHZ state: All qubits are the same within drift.
+
+Random circuit: At lower qubits we are slower. With an extreme performance drop at 10 qubits (0.68x original speed) which gradually levels to 0.99x at 22 qubits.
+The high qubits are the same speed as our 256 thread blocks within drift.
+
+
+Block Size 1024: 
+
+GHZ state: All qubits are similar.
+
+Random circuit: We are slower in every single state size. With the most extreme performance drop at 14 qubits (0.48x). The higher qubits have roughly a 0.96x slowdown with 28 qubits having a 0.97x slowdown, this sits within the drift band but we will have a closer look at the 28 qubits with nsys below.
+
+
+Kernel medians from nsys, random circuit at 28 qubits:
+
+| block size | single med | % of 320 | CNOT med | % of 320 |
+| ---: | ---: | ---: | ---: | ---: |
+| baseline | 44.03 ms | 60.96% | 18.78 ms | 71.48% |
+| 256 (control) | 44.04 ms | 60.95% | 18.75 ms | 71.59% |
+| 32 | 44.31 ms | 60.58% | 18.82 ms | 71.31% |
+| 64 | 44.03 ms | 60.96% | 18.68 ms | 71.85% |
+| 128 | 44.05 ms | 60.94% | 18.75 ms | 71.60% |
+| 512 | 43.77 ms | 61.33% | 18.72 ms | 71.69% |
+| 1024 | 46.90 ms | 57.24% | 18.66 ms | 71.94% |
+
+
+nsys ran only one iteration and took the median from the 13 CNOT gates and 87 single gates which the 100-gate random circuit has generated. So this table does not provide a confidence interval. 
+
+We can see that all block sizes are in similar ranges the only outlier is the single qubit gate for our 1024 block size, which confirms our results from earlier and proves that the slower speed was not noise.
+
