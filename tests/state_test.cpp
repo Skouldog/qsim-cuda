@@ -6,6 +6,7 @@
 
 #include "gtest/gtest.h"
 #include "qsim/gates.hpp"
+#include "qsim/precision.hpp"
 #include "test_util.hpp"
 
 TEST(VectorState, ConstructsWithCorrectDimensions) {
