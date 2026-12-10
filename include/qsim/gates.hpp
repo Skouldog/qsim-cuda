@@ -4,13 +4,14 @@
 #include <cstddef>
 #include <utility>
 
+#include "qsim/precision.hpp"
 #include "qsim/state.hpp"
 
 namespace qsim {
 
 constexpr int kMultiThreadThreshold = 15;  // inclusive
 
-using Matrix2 = std::array<std::array<std::complex<double>, 2>, 2>;
+using Matrix2 = std::array<std::array<std::complex<Real>, 2>, 2>;
 
 void applySingleQubitGate(qsim::VectorState& state, int qubit,
                           const Matrix2& matrix);
@@ -30,9 +31,9 @@ namespace detail {
 std::pair<std::size_t, std::size_t> getPairIndices(std::size_t pairNumber,
                                                    int qubit);
 
-std::pair<std::complex<double>, std::complex<double>> calculateAmplitudes(
+std::pair<std::complex<Real>, std::complex<Real>> calculateAmplitudes(
     const Matrix2& matrix,
-    std::pair<std::complex<double>, std::complex<double>> pairAmpOld);
+    std::pair<std::complex<Real>, std::complex<Real>> pairAmpOld);
 }  // namespace detail
 
 }  // namespace qsim

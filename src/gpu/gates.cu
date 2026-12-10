@@ -9,6 +9,7 @@
 #include "qsim/gates.hpp"
 #include "qsim/gpu/device_buffer.hpp"
 #include "qsim/gpu/gates.hpp"
+#include "qsim/precision.hpp"
 
 namespace qsim {
 namespace gpu {
@@ -39,17 +40,16 @@ __device__ cuda::std::pair<std::size_t, std::size_t> getPair(
 // d_amps = device State beginning of Array
 // matrix = left to right, top to bottom
 __global__ void applySingleQubitGateKernel(
-    cuda::std::complex<double>* d_amps, const std::size_t numAmps,
+    cuda::std::complex<Real>* d_amps, const std::size_t numAmps,
     const int qubit,
-    const cuda::std::array<cuda::std::complex<double>, 4> matrix) {
+    const cuda::std::array<cuda::std::complex<Real>, 4> matrix) {
   const unsigned int workerId = threadIdx.x + blockDim.x * blockIdx.x;
 
   if (workerId < numAmps / 2) {
     const cuda::std::pair<std::size_t, std::size_t> pair =
         getPair(qubit, workerId);
 
-    const cuda::std::pair<cuda::std::complex<double>,
-                          cuda::std::complex<double>>
+    const cuda::std::pair<cuda::std::complex<Real>, cuda::std::complex<Real>>
         pairAmplitudesOld = {d_amps[pair.first], d_amps[pair.second]};
 
     d_amps[pair.first] = matrix[0] * pairAmplitudesOld.first +
@@ -59,7 +59,7 @@ __global__ void applySingleQubitGateKernel(
   }
 }
 
-__global__ void applyCnotGateKernel(cuda::std::complex<double>* d_amps,
+__global__ void applyCnotGateKernel(cuda::std::complex<Real>* d_amps,
                                     const std::size_t numAmps,
                                     const int controlBit, const int targetBit) {
   const unsigned int workerId = threadIdx.x + blockIdx.x * blockDim.x;
@@ -69,7 +69,7 @@ __global__ void applyCnotGateKernel(cuda::std::complex<double>* d_amps,
         getPair(targetBit, workerId);
 
     if ((pairIndices.first & (std::size_t{1} << controlBit)) != 0) {
-      const cuda::std::complex<double> temp = d_amps[pairIndices.second];
+      const cuda::std::complex<Real> temp = d_amps[pairIndices.second];
       d_amps[pairIndices.second] = d_amps[pairIndices.first];
       d_amps[pairIndices.first] = temp;
     }
@@ -79,7 +79,7 @@ __global__ void applyCnotGateKernel(cuda::std::complex<double>* d_amps,
 
 void startApplySingleQubitGate(DeviceBuffer& d_buffer, const int qubit,
                                const Matrix2& matrix) {
-  const cuda::std::array<cuda::std::complex<double>, 4> matrixGpu = {
+  const cuda::std::array<cuda::std::complex<Real>, 4> matrixGpu = {
       matrix[0][0], matrix[0][1], matrix[1][0], matrix[1][1]};
 
   const std::size_t size = d_buffer.getSize();
@@ -87,8 +87,8 @@ void startApplySingleQubitGate(DeviceBuffer& d_buffer, const int qubit,
       cuda::ceil_div(size / 2, static_cast<std::size_t>(kThreads));
 
   applySingleQubitGateKernel<<<blocks, kThreads>>>(
-      reinterpret_cast<cuda::std::complex<double>*>(d_buffer.data()), size,
-      qubit, matrixGpu);
+      reinterpret_cast<cuda::std::complex<Real>*>(d_buffer.data()), size, qubit,
+      matrixGpu);
 
   CUDA_CHECK(cudaGetLastError());
 }
@@ -99,7 +99,7 @@ void startApplyCnotGate(DeviceBuffer& d_buffer, const int controlBit,
   const unsigned int blocks =
       cuda::ceil_div(size / 2, static_cast<std::size_t>(kThreads));
   applyCnotGateKernel<<<blocks, kThreads>>>(
-      reinterpret_cast<cuda::std::complex<double>*>(d_buffer.data()), size,
+      reinterpret_cast<cuda::std::complex<Real>*>(d_buffer.data()), size,
       controlBit, targetBit);
 
   CUDA_CHECK(cudaGetLastError());

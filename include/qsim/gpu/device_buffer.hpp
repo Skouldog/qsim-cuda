@@ -2,6 +2,8 @@
 #include <complex>
 #include <cstddef>
 
+#include "qsim/precision.hpp"
+
 namespace qsim {
 namespace gpu {
 
@@ -19,14 +21,14 @@ class DeviceBuffer {
 
   DeviceBuffer& operator=(DeviceBuffer&& other) noexcept;
 
-  std::complex<double>* data() { return d_amps_; }
+  std::complex<Real>* data() { return d_amps_; }
   std::size_t getSize() const { return size_; }
   std::size_t getSizeBytes() const {
-    return size_ * sizeof(std::complex<double>);
+    return size_ * sizeof(std::complex<Real>);
   }
 
  private:
-  std::complex<double>* d_amps_;
+  std::complex<Real>* d_amps_;
   std::size_t size_;
 };
 
