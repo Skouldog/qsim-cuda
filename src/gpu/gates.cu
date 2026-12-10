@@ -14,7 +14,13 @@ namespace qsim {
 namespace gpu {
 namespace {
 
-constexpr unsigned int kThreads = 256;
+#ifndef QSIM_GPU_BLOCK_SIZE
+#define QSIM_GPU_BLOCK_SIZE 64
+#endif
+constexpr unsigned int kThreads = QSIM_GPU_BLOCK_SIZE;
+static_assert(kThreads % 32 == 0 && kThreads > 0 && kThreads <= 1024,
+              "Thread count not valid: must be divisible by 32, between 32 and "
+              "1024 (inclusive)");
 
 __device__ cuda::std::pair<std::size_t, std::size_t> getPair(
     const int qubit, const std::size_t workerId) {

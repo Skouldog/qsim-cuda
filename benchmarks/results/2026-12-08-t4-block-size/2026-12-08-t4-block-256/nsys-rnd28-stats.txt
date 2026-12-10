@@ -1,0 +1,119 @@
+Generating SQLite file nsys-rnd28.sqlite from nsys-rnd28.nsys-rep
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/nvtx_sum.py]... 
+SKIPPED: nsys-rnd28.sqlite does not contain NV Tools Extension (NVTX) data.
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/osrt_sum.py]... 
+
+ ** OS Runtime Summary (osrt_sum):
+
+ Time (%)  Total Time (ns)  Num Calls     Avg (ns)         Med (ns)        Min (ns)       Max (ns)     StdDev (ns)            Name         
+ --------  ---------------  ---------  ---------------  ---------------  -------------  -------------  ------------  ----------------------
+     61.8    6,821,976,178         76     89,762,844.4    100,138,789.5          2,136    411,300,515  49,995,881.3  poll                  
+     36.2    3,999,997,571          1  3,999,997,571.0  3,999,997,571.0  3,999,997,571  3,999,997,571           0.0  pthread_cond_timedwait
+      1.9      207,926,483        666        312,201.9         16,093.0          1,068     18,842,758     981,970.9  ioctl                 
+      0.0        1,943,094         31         62,680.5          9,506.0          7,783      1,373,502     244,022.3  mmap64                
+      0.0        1,153,194         10        115,319.4         51,383.5         37,372        509,745     145,498.5  sem_timedwait         
+      0.0          481,491         56          8,598.1          7,840.0          3,053         26,952       3,573.5  open64                
+      0.0          353,193         51          6,925.4          4,068.0          1,911         29,630       6,112.3  fopen                 
+      0.0          200,533         16         12,533.3          7,101.5          2,359         81,918      18,921.3  mmap                  
+      0.0          157,784         61          2,586.6          1,864.0          1,476         13,998       2,364.3  fclose                
+      0.0          147,711          2         73,855.5         73,855.5         71,952         75,759       2,692.0  pthread_create        
+      0.0          147,535         32          4,610.5          2,262.0          1,778         60,643      10,429.8  read                  
+      0.0          129,314         71          1,821.3          1,091.0          1,004         16,805       2,434.3  fwrite                
+      0.0          121,507         25          4,860.3          4,917.0          2,703          7,203       1,185.1  fopen64               
+      0.0          104,004          1        104,004.0        104,004.0        104,004        104,004           0.0  pthread_cond_wait     
+      0.0           78,505         60          1,308.4          1,289.0          1,008          2,164         176.6  fcntl                 
+      0.0           72,915         12          6,076.3          6,365.0          1,309          8,606       1,852.8  write                 
+      0.0           70,126         41          1,710.4          1,269.0          1,133          6,256       1,087.1  close                 
+      0.0           61,137          1         61,137.0         61,137.0         61,137         61,137           0.0  fgets                 
+      0.0           43,166          5          8,633.2          5,345.0          4,640         22,205       7,596.9  munmap                
+      0.0           35,560          6          5,926.7          6,422.0          2,454          9,144       2,468.8  open                  
+      0.0           23,952          2         11,976.0         11,976.0          8,484         15,468       4,938.4  socket                
+      0.0           15,892          3          5,297.3          6,103.0          2,453          7,336       2,539.2  pipe2                 
+      0.0           11,217          1         11,217.0         11,217.0         11,217         11,217           0.0  connect               
+      0.0            6,988          2          3,494.0          3,494.0          1,115          5,873       3,364.4  pthread_cond_broadcast
+      0.0            5,205          5          1,041.0          1,031.0          1,000          1,098          37.5  dup                   
+      0.0            2,783          1          2,783.0          2,783.0          2,783          2,783           0.0  bind                  
+      0.0            1,765          1          1,765.0          1,765.0          1,765          1,765           0.0  listen                
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/cuda_api_sum.py]... 
+
+ ** CUDA API Summary (cuda_api_sum):
+
+ Time (%)  Total Time (ns)  Num Calls     Avg (ns)         Med (ns)       Min (ns)      Max (ns)       StdDev (ns)             Name         
+ --------  ---------------  ---------  ---------------  ---------------  -----------  -------------  ---------------  ----------------------
+     96.8    5,978,504,688          2  2,989,252,344.0  2,989,252,344.0  914,393,446  5,064,111,242  2,934,293,593.6  cudaMemcpy            
+      3.1      193,557,051          1    193,557,051.0    193,557,051.0  193,557,051    193,557,051              0.0  cudaMalloc            
+      0.0        2,474,389          1      2,474,389.0      2,474,389.0    2,474,389      2,474,389              0.0  cudaFree              
+      0.0        1,093,909        100         10,939.1          4,074.0        3,481        651,488         64,767.1  cudaLaunchKernel      
+      0.0            2,998          1          2,998.0          2,998.0        2,998          2,998              0.0  cuModuleGetLoadingMode
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/cuda_gpu_kern_sum.py]... 
+
+ ** CUDA GPU Kernel Summary (cuda_gpu_kern_sum):
+
+ Time (%)  Total Time (ns)  Instances    Avg (ns)      Med (ns)     Min (ns)    Max (ns)   StdDev (ns)                                                  Name                                                
+ --------  ---------------  ---------  ------------  ------------  ----------  ----------  -----------  ----------------------------------------------------------------------------------------------------
+     94.0    3,907,122,791         87  44,909,457.4  44,042,638.0  43,470,275  74,456,769  4,513,334.1  qsim::gpu::<unnamed>::applySingleQubitGateKernel(cuda::std::__4::complex<double> *, unsigned long, …
+      6.0      249,412,522         13  19,185,578.6  18,748,501.0  18,450,653  23,670,409  1,410,391.8  qsim::gpu::<unnamed>::applyCnotGateKernel(cuda::std::__4::complex<double> *, unsigned long, int, in…
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/cuda_gpu_mem_time_sum.py]... 
+
+ ** CUDA GPU MemOps Summary (by Time) (cuda_gpu_mem_time_sum):
+
+ Time (%)  Total Time (ns)  Count    Avg (ns)       Med (ns)      Min (ns)     Max (ns)    StdDev (ns)           Operation          
+ --------  ---------------  -----  -------------  -------------  -----------  -----------  -----------  ----------------------------
+     50.2      914,174,101      1  914,174,101.0  914,174,101.0  914,174,101  914,174,101          0.0  [CUDA memcpy Host-to-Device]
+     49.8      907,672,690      1  907,672,690.0  907,672,690.0  907,672,690  907,672,690          0.0  [CUDA memcpy Device-to-Host]
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/cuda_gpu_mem_size_sum.py]... 
+
+ ** CUDA GPU MemOps Summary (by Size) (cuda_gpu_mem_size_sum):
+
+ Total (MB)  Count  Avg (MB)   Med (MB)   Min (MB)   Max (MB)   StdDev (MB)           Operation          
+ ----------  -----  ---------  ---------  ---------  ---------  -----------  ----------------------------
+  4,294.967      1  4,294.967  4,294.967  4,294.967  4,294.967        0.000  [CUDA memcpy Device-to-Host]
+  4,294.967      1  4,294.967  4,294.967  4,294.967  4,294.967        0.000  [CUDA memcpy Host-to-Device]
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/openmp_sum.py]... 
+SKIPPED: nsys-rnd28.sqlite does not contain OpenMP event data.
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/opengl_khr_range_sum.py]... 
+SKIPPED: nsys-rnd28.sqlite does not contain KHR Extension (KHR_DEBUG) data.
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/opengl_khr_gpu_range_sum.py]... 
+SKIPPED: nsys-rnd28.sqlite does not contain GPU KHR Extension (KHR_DEBUG) data.
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/vulkan_marker_sum.py]... 
+SKIPPED: nsys-rnd28.sqlite does not contain Vulkan Debug Extension (Vulkan Debug Util) data.
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/vulkan_gpu_marker_sum.py]... 
+SKIPPED: nsys-rnd28.sqlite does not contain GPU Vulkan Debug Extension (GPU Vulkan Debug markers) data.
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/dx11_pix_sum.py]... 
+SKIPPED: nsys-rnd28.sqlite does not contain DX11 CPU debug markers.
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/dx12_gpu_marker_sum.py]... 
+SKIPPED: nsys-rnd28.sqlite does not contain DX12 GPU debug markers.
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/dx12_pix_sum.py]... 
+SKIPPED: nsys-rnd28.sqlite does not contain DX12 CPU debug markers.
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/wddm_queue_sum.py]... 
+SKIPPED: nsys-rnd28.sqlite does not contain WDDM context data.
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/um_sum.py]... 
+SKIPPED: nsys-rnd28.sqlite does not contain CUDA Unified Memory CPU page faults data.
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/um_total_sum.py]... 
+SKIPPED: nsys-rnd28.sqlite does not contain CUDA Unified Memory CPU page faults data.
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/um_cpu_page_faults_sum.py]... 
+SKIPPED: nsys-rnd28.sqlite does not contain CUDA Unified Memory CPU page faults data.
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/openacc_sum.py]... 
+SKIPPED: nsys-rnd28.sqlite does not contain OpenACC event data.
+
+Processing [nsys-rnd28.sqlite] with [/opt/nvidia/nsight-systems-cli/2026.2.1/target-linux-x64/reports/syscall_sum.py]... 
+SKIPPED: nsys-rnd28.sqlite does not contain syscall data.
+
