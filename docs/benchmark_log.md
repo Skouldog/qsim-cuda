@@ -958,12 +958,12 @@ Let's look over the original hypothesis with our numbers.
 
 1. Big block sizes will be slower, namely 512 and 1024:
 
-Firstly the block size 512 did not see any performance decrease. The 1024 block size did experience a performance decrease but interestingly only for its single qubit operation. This suggests that the reason for the slowdown is not only the expected drain of resident warps. There must be another factor in our single qubit kernel which accounts for the slowdown. This might be tied to arithmetic and could lead us to the GPU's architecture. Since we store our states as doubles and every SM of the T4 only has 2 FP64 units (cores to do double calculations), this might be a cause.
+Firstly the block size 512 did not see any performance decrease for big states. The 1024 block size did experience a performance decrease but interestingly only for its single qubit operation. This suggests that the reason for the slowdown is not only the expected drain of resident warps. There must be another factor in our single qubit kernel which accounts for the slowdown. This might be tied to arithmetic and could lead us to the GPU's architecture. Since we store our states as doubles and every SM of the T4 only has 2 FP64 units (cores to do double calculations), this might be a cause.
 
 
 2. Small block sizes will be slower, especially 32.
 
-Here we have unexpected results. For big states we did not see a noticeable performance increase and for small states we saw a massive performance gain. 
+Here we have unexpected results. For big states we did not see a noticeable performance decrease and for small states we saw a massive performance gain. 
 Looking again at the architecture it makes sense. The T4 has 40 SMs. For a 10 qubit state we launch 512 threads. 
 
 | block size | blocks (10 qubits) | busiest SM (10 qubits) | blocks (14 qubits) | busiest SM (14 qubits) | blocks (18 qubits) | busiest SM (18 qubits) |
@@ -978,7 +978,7 @@ Looking again at the architecture it makes sense. The T4 has 40 SMs. For a 10 qu
 Busiest SM = blocks ÷ 40, rounded up, × block size.
 
 Since our 32 block size produces 16 blocks, we are able to distribute those 16 blocks within our 40 SMs, allowing for parallel processing. 
-In comparison the block sizes 512 and 1024 only get 1 SM which has to do all the double-precision math alone. This is why with higher block size and decreasing block size our performance gains decline and why 512 and 1024 have the same speed (we only use 512 threads so the other half of our 1024 block runs idle).
+In comparison the block sizes 512 and 1024 only get 1 SM which has to do all the double-precision math alone. This is why with bigger block sizes our performance gains shrink and why 512 and 1024 have the same speed (we only use 512 threads so the other half of our 1024 block runs idle).
 
 For 14 qubits this performance gain starts to dwindle as our block sizes seem to even out with their thread count per busiest SM, 512 and 1024 put 512 and 1,024 threads on their busiest SM (2x and 4x as much as 256), which goes in the right direction of 0.74x and 0.48x. This decrease gets diluted by factors which don't depend on block size, such as copying the states.
 Another reason why the big block sizes suffer in smaller states is that we need to wait until the busiest SM is finished. With the block size 1024 and an 18 qubit state we have 4096 threads to work through in our busiest SM. 
