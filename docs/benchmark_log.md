@@ -849,7 +849,14 @@ We should check how this speed compares once we pin our state in memory instead 
 
 ## 2026-12-08 - Block Size Sweep GPU
 
-Summary:
+TL;DR:
+We tested the block sizes (32, 64, 128, 256, 512, 1024) and checked whether they influence performance.
+Block sizes 512 and 1024 tended to suffer in performance for our random circuit, while all block sizes performed similarly in our GHZ state. 
+For our random circuit the block sizes 32 and 64 excelled at small states. 
+Block size 64 was able to perform similarly to our baseline 256 while providing the boost for small states (1.45x at 10 qubits).
+We chose 64 over 32 because 32 only fills half the warp slots (16 blocks × 1 warp) and was about 1% slower at large states, where most of the run time is spent.
+We will merge this branch into main and set block size 64 as our new default value.
+This provides a 1.45x speed increase for 10 qubits the other qubits will have the same performance. 
 
 ### Hypothesis
 
@@ -872,7 +879,7 @@ For the other sizes 64, 128, 256 I think they will have similar performance to e
 ### Change
 
 With this run we want to analyse how different block sizes affect our run speed. For this we made the block size a CMake variable and test the block sizes 32, 64, 128, 512 and 1024 against our default value 256.
-We benchmarked the ghz-state and our 100 random gate circuit.
+We benchmarked the GHZ state and our 100-gate random circuit.
 
 ### Setup
 - Baseline: main @ 380c830; new: perf/block-size @ 102ed54, same Kaggle session
@@ -896,7 +903,7 @@ GHZ state: no difference across all qubits.
 
 Random circuit: For lower qubits we see an increase in performance especially 10 qubits (1.48x faster) and 14 qubits (1.05x faster).
 The qubits 18 and 22 stay the same.
-For big states – 24,26,28 we see a performance decrease of 1%. This drop is well within our drift range and might be just due to noise.
+For big states – 24, 26, 28 – we see a performance decrease of 1%. This drop is well within our drift range and might be just due to noise.
 
 
 Block Size 64:
@@ -941,5 +948,85 @@ Kernel medians from nsys, random circuit at 28 qubits:
 
 nsys ran only one iteration and took the median from the 13 CNOT gates and 87 single gates which the 100-gate random circuit has generated. So this table does not provide a confidence interval. 
 
-We can see that all block sizes are in similar ranges the only outlier is the single qubit gate for our 1024 block size, which confirms our results from earlier and proves that the slower speed was not noise.
+We can see that all block sizes are in similar ranges; the only outlier is the single qubit gate for our 1024 block size, which confirms our results from earlier and proves that the slower speed was not noise.
 
+
+
+### Interpretation
+
+Let's look over the original hypothesis with our numbers.
+
+1. Big block sizes will be slower, namely 512 and 1024:
+
+Firstly the block size 512 did not see any performance decrease. The 1024 block size did experience a performance decrease but interestingly only for its single qubit operation. This suggests that the reason for the slowdown is not only the expected drain of resident warps. There must be another factor in our single qubit kernel which accounts for the slowdown. This might be tied to arithmetic and could lead us to the GPU's architecture. Since we store our states as doubles and every SM of the T4 only has 2 FP64 units (cores to do double calculations), this might be a cause.
+
+
+2. Small block sizes will be slower, especially 32.
+
+Here we have unexpected results. For big states we did not see a noticeable performance increase and for small states we saw a massive performance gain. 
+Looking again at the architecture it makes sense. The T4 has 40 SMs. For a 10 qubit state we launch 512 threads. 
+
+| block size | blocks (10 qubits) | busiest SM (10 qubits) | blocks (14 qubits) | busiest SM (14 qubits) | blocks (18 qubits) | busiest SM (18 qubits) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 32 | 16 | 32 | 256 | 224 | 4096 | 3,296 |
+| 64 | 8 | 64 | 128 | 256 | 2048 | 3,328 |
+| 128 | 4 | 128 | 64 | 256 | 1024 | 3,328 |
+| 256 | 2 | 256 | 32 | 256 | 512 | 3,328 |
+| 512 | 1 | 512 | 16 | 512 | 256 | 3,584 |
+| 1024 | 1 | 512 | 8 | 1,024 | 128 | 4,096 |
+
+Busiest SM = blocks ÷ 40, rounded up, × block size.
+
+Since our 32 block size produces 16 blocks, we are able to distribute those 16 blocks within our 40 SMs, allowing for parallel processing. 
+In comparison the block sizes 512 and 1024 only get 1 SM which has to do all the double-precision math alone. This is why with higher block size and decreasing block size our performance gains decline and why 512 and 1024 have the same speed (we only use 512 threads so the other half of our 1024 block runs idle).
+
+For 14 qubits this performance gain starts to dwindle as our block sizes seem to even out with their thread count per busiest SM, 512 and 1024 put 512 and 1,024 threads on their busiest SM (2x and 4x as much as 256), which goes in the right direction of 0.74x and 0.48x. This decrease gets diluted by factors which don't depend on block size, such as copying the states.
+Another reason why the big block sizes suffer in smaller states is that we need to wait until the busiest SM is finished. With the block size 1024 and an 18 qubit state we have 4096 threads to work through in our busiest SM. 
+Our 256 block size only has 3,328 threads to work through. 
+The kernel has to wait for them to finish. This is especially taxing for smaller states but the effects of the extra block diminish with bigger states, which is why we don't see a similar performance decrease for our 28 qubit state.
+
+
+Notably the block size doesn't have any effect on our GHZ state. This is due to how the GHZ state is built. It mainly consists of CNOT gates and only one H gate. With CNOT gates we are not limited by having only two FP64 units. We simply execute memory swaps. The SM can schedule all loads and writes so it doesn't matter if we have 1 or 16 SMs scheduling those memory actions. The single H gate doesn't cause a performance drop, whereas we have 87 single gate operations in our random circuit.
+[The T4 can produce 2 results for double-precision math per clock cycle per SM](https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html#arithmetic-instructions-throughput-native-arithmetic-instructions) so we need 16 cycles per FP64 instruction for one warp. With 10 qubits we have 16 warps.
+
+```
+new_first  = m0 · a + m1 · b
+new_second = m2 · a + m3 · b
+```
+
+Looking at the kernel we have 4 complex multiplications and 2 complex additions. 
+- one complex multiplication (a+bi)(c+di) = 4 real multiplications + 1 subtraction + 1 addition = 6
+- one complex addition = 2 real additions
+
+So we have 4 × 6 + 2 × 2 = 28 FP64 operations per thread for our matrix computation.
+
+16 warps × 16 cycles per FP64 instruction per warp × 28 FP64 instructions per thread = ~7168 clock cycles
+This is an estimate since we did not actually analyze clock numbers but just calculated a model.
+
+Here the SM has to wait for the cycles to finish whereas with CNOT it can just do memory operations.
+
+
+
+
+
+
+
+
+
+3. Medium block sizes will have similar performance.
+
+This hypothesis held up: we don't see performance differences in the mid-range block sizes, with the only difference being small states, which we already covered.
+
+
+
+
+
+### Decision
+
+We will from now on set our default block size as 64 and use block size 64 as our new baseline, since we keep the same performance and in addition gain a small boost for small states. 
+We will also merge this branch into main, since having the option to select different block sizes at build time will be helpful for future use. We won't have to change code for experimenting.
+
+
+### What's next
+
+In the next run we will briefly use Nsight Compute to analyze clock cycles in more depth and hopefully get more insights about run times. We will also look at the implementation of floats instead of doubles. The T4 has 64 FP32 units per SM compared to only two FP64 units per SM. Floats will also halve the data we need to move, hopefully helping where we are memory bound, but we have to evaluate if we lose precision and if our states are still correct.
