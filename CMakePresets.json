@@ -18,6 +18,15 @@
             }
         },
         {
+            "name": "debug-float",
+            "displayName": "Debug Float",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "QSIM_PRECISION": "float"
+            }
+        },
+        {
             "name": "cuda",
             "displayName": "cuda",
             "inherits": "base",
@@ -71,6 +80,10 @@
             "configurePreset": "debug"
         },
         {
+            "name": "debug-float",
+            "configurePreset": "debug-float"
+        },
+        {
             "name": "cuda",
             "configurePreset": "cuda"
         },
@@ -95,6 +108,13 @@
         {
             "name": "debug",
             "configurePreset": "debug",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "debug-float",
+            "configurePreset": "debug-float",
             "output": {
                 "outputOnFailure": true
             }
