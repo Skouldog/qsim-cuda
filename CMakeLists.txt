@@ -8,6 +8,7 @@ option(QSIM_USE_CUDA "Build with CUDA backend" OFF)
 option(QSIM_COVERAGE "Enable coverage instrumentation" OFF)
 option(QSIM_BENCHMARK "Build benchmarks" OFF)
 set(QSIM_GPU_BLOCK_SIZE "64" CACHE STRING "Block Size for Kernel")
+set(QSIM_PRECISION "double" CACHE STRING "Variable type to store Amplitudes: double or float")
 
 
 set(CMAKE_CXX_STANDARD 20)
@@ -81,6 +82,8 @@ FetchContent_MakeAvailable(googletest json)
 add_library(qsim_core src/state.cpp src/gates.cpp src/circuit.cpp src/operation.cpp)
 target_include_directories(qsim_core PUBLIC include)
 target_compile_options(qsim_core PRIVATE -Wall -Wextra)
+target_compile_definitions(qsim_core PUBLIC QSIM_PRECISION=${QSIM_PRECISION})
+
 find_package(OpenMP)
 if(OpenMP_CXX_FOUND)
     target_link_libraries(qsim_core PUBLIC OpenMP::OpenMP_CXX)
