@@ -15,7 +15,7 @@ namespace gpu {
 namespace {
 
 #ifndef QSIM_GPU_BLOCK_SIZE
-#define QSIM_GPU_BLOCK_SIZE 256
+#define QSIM_GPU_BLOCK_SIZE 64
 #endif
 constexpr unsigned int kThreads = QSIM_GPU_BLOCK_SIZE;
 static_assert(kThreads % 32 == 0 && kThreads > 0 && kThreads <= 1024,

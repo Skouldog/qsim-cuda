@@ -7,7 +7,7 @@ project(qsim-cuda LANGUAGES CXX)
 option(QSIM_USE_CUDA "Build with CUDA backend" OFF)
 option(QSIM_COVERAGE "Enable coverage instrumentation" OFF)
 option(QSIM_BENCHMARK "Build benchmarks" OFF)
-set(QSIM_GPU_BLOCK_SIZE "256" CACHE STRING "Block Size for Kernel")
+set(QSIM_GPU_BLOCK_SIZE "64" CACHE STRING "Block Size for Kernel")
 
 
 set(CMAKE_CXX_STANDARD 20)
