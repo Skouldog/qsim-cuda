@@ -1030,3 +1030,59 @@ We will also merge this branch into main, since having the option to select diff
 ### What's next
 
 In the next run we will briefly use Nsight Compute to analyze clock cycles in more depth and hopefully get more insights about run times. We will also look at the implementation of floats instead of doubles. The T4 has 64 FP32 units per SM compared to only two FP64 units per SM. Floats will also halve the data we need to move, hopefully helping where we are memory bound, but we have to evaluate if we lose precision and if our states are still correct.
+
+
+
+## 2026-12-10 - Float vs Double GPU
+
+TLDR:
+
+### Hypothesis
+
+Single-qubit gate: We should see a 1.9x performance gain. Since we switched from doubles to floats we only have to carry half the bytes for each amplitude, which should help with queued-up memory loads.  
+Another improvement could be the use of the 64 FP32 units. Before, each SM only had 2 FP64 units, now we have 64 FP32 units to do arithmetic. This should provide a performance boost; we won't see a 32x increase though since we were mainly memory bound in the first place. This should close our gap to the CNOT gate performance though. I think there are some byte-independent factors such as index math, which won't profit and dilute our pure 2x gains. Realistically, the increase won't be 2x, but I can't name the cause yet, and the measurement will show us which parts don't scale with bytes.
+
+CNOT gate: Since we don't do arithmetic, the biggest gain here is that we only move half the bytes. I predict roughly a 1.8x increase in speed. The bus has to schedule and work through the queue of memory loads. Halving the bytes will halve that queue, which should nearly halve the kernel time.
+I think indexing will dilute the gain even more, since it makes up a proportionally bigger part than in the single-qubit gate.
+
+
+End-to-end speed: Here we should see a similar increase compared to the kernels. We halve the state, so the copying should be 2x as fast now. Our kernel times are roughly 1.9x, but I think due to overheads and operations which are independent of state size we will achieve 1.7x. 
+
+GHZ state: I expect an increase in performance, especially since the copying takes up most of the time with the GHZ state. This will be close to 1.8x; it won't be fully 2x since there are parts unrelated to the byte size, such as overheads and our CNOT gate, which I predict to be closer to 1.8x. 
+
+Random Circuit: I expect an increase of 1.7x. It will be slightly less than our GHZ since the GHZ gets dominated by the copying, which will be the closest to 2x out of all our functions. 
+
+
+
+Error: 
+The float variable gets roughly 7 significant digits and double has roughly 16. This will be fine for smaller circuits but will provide a challenge for big circuits.
+We need to check whether our rounding errors affect the probability of states significantly or if they are within the standard deviation.
+
+The GHZ state gives us P(qubit 0 = 1) = 0.5. Probability for qubit zero is 50%.
+
+Looking now at our standard error of a proportion: 
+
+SE = root((p(1-p))/N) 
+
+So for N = 1,000 
+root(0.25/1000) = 0.0158114
+
+For N = 1,000,000 -> 0.0005
+
+This means after 1000 tries the measured fraction of 1's typically lies in the interval [0.484, 0.516] and for N = 1,000,000 it's 0.5 ± 0.0005.
+
+The float holds 7 significant digits, so the worst-case scenario is up to 1e-7 every gate. 
+
+For 100 gates = 1e-5
+
+This is well within both SEs, even with N = 1,000,000.
+
+And for 10,000 gates = 1e-3
+This differs: for 1000 runs we will be within our standard error of a proportion, and we couldn't differentiate between error and chance.
+For 1 million runs this is different: our rounding error might sit outside the SE. Looking at it with a 95% CI (1.96 * 0.0005), we sit just outside of the border of being able to say whether it is an error or still chance. 
+
+So I predict for our smaller circuits we won't run into any issues, but for very deep circuits (10,000+) with many shots (1 million) the error could become detectable.
+
+Looking at realistic numbers: the current roadmap for IBM's quantum computer is to achieve [10,000 gates by 2027](https://www.ibm.com/roadmaps/quantum/2026/). This would just sit at our border case. More importantly, though, the current error rate per two-qubit gate in a real [quantum computer sits at 5e-4](https://www.quantum-expectations.com/records) (numbers from 11.12.2026), and even this is a record run. 
+This is far above our 1e-7.
+
