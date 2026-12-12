@@ -1144,7 +1144,41 @@ Error: no benchmark yet
 
 
 ### Interpretation
-Was the hypothesis right? Why or why not?
+
+Looking back at our original hypothesis. 
+
+1. Our single-gate kernel will get a 1.9x increase: 
+Here the hypothesis got proven wrong: I anticipated a sublinear increase, and we achieved a 2.14x speed increase at 28 qubits. 
+This is interesting since we only halved the bytes, which can only account for a 2x increase; the rest of the performance increase might stem from the use of the 64 FP32 units. We got 32x more compute power; again, the gain is so minimal since we are still mainly memory bound. 
+
+2. The CNOT-gate kernel proves the memory bound, since we don't have heavy arithmetic, just a simple swap. I anticipated the pair indexing to dilute our gains; this wasn't the case, as we can see a 2x increase in performance within drift. This shows how our kernel scales with the bytes. It also proves once more that the limiting factor of our kernels is bandwidth and not compute. 
+
+3. Memcpy: 
+Here our hypothesis is correct: we see a linear relation with the byte size. 
+
+4. End-to-End: 
+We predicted that the memcpy would be 2x and our end-to-end gain would get diluted by weaker kernel gains. The opposite is true, where our end-to-end time got either 2x gains (GHZ state) or even superlinear (random circuit) gains for our sizes of 22 qubits and larger. 
+
+
+One result which we didn't anticipate was the minimal gains for smaller states. 10-qubit states are nearly identical in total time to our double precision, even though it's half the amount of bytes. 
+
+To interpret this, let's find a rough estimate of our per-gate cost, minus the run-overhead. 
+For this we take our random circuit run and subtract our GHZ run; this shows us the cost of our extra gates (those consist mostly of single-qubit gates, but for the explanation this will suffice).
+
+
+| qubits | precision | random (100 gates) | GHZ (n gates) | extra gates | per gate |
+|---:|---|---:|---:|---:|---:|
+| 10 | double | 457.02 µs | 207.61 µs | 90 | 2.77 µs |
+| 10 | float | 443.93 µs | 205.89 µs | 90 | 2.64 µs |
+| 14 | double | 802.35 µs | 364.69 µs | 86 | 5.09 µs |
+| 14 | float | 561.85 µs | 285.53 µs | 86 | 3.21 µs |
+
+
+We can see that for 10 qubits we save 0.13 µs per gate. This is minor in the end-to-end cost and shows that most of our time comes from overhead. This per-gate overhead does not change with different byte sizes. 
+This effect diminishes with bigger states but still gets diluted at 14 qubits and 18 qubits. 
+Once the per-gate overhead times get minimal compared to our gate times, we can see the gains approaching our linear trajectory.
+
+
 
 ### Decision
 Keep or revert, and what gets merged.
