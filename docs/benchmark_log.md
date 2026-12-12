@@ -1086,3 +1086,65 @@ So I predict for our smaller circuits we won't run into any issues, but for very
 Looking at realistic numbers: the current roadmap for IBM's quantum computer is to achieve [10,000 gates by 2027](https://www.ibm.com/roadmaps/quantum/2026/). This would just sit at our border case. More importantly, though, the current error rate per two-qubit gate in a real [quantum computer sits at 5e-4](https://www.quantum-expectations.com/records) (numbers from 11.12.2026), and even this is a record run. 
 This is far above our 1e-7.
 
+
+
+
+### Change
+
+With this iteration we compare the variable type of our state. We compare how fast our kernels work when using double or float as the variable to save our states.
+
+### Setup
+- Baseline: perf/float-precision @ d1fa10c5; new: perf/float-precision @ d1fa10c5, same Kaggle session, QSIM_PRECISION=double for the baseline and QSIM_PRECISION=float for the new run.
+- GPU and host: nvidia-smi.txt and results.json in the run folder
+- Method as in "GPU methodology"; deviations: we ran double, float and double again as control
+- Data: [benchmarks/results/2026-12-10-t4-float-vs-double/](../benchmarks/results/2026-12-10-t4-float-vs-double/)
+
+### Results
+
+#### Speed
+
+Looking at our control group we can see drift between our rounds again. 
+The GHZ state records drift of up to ±4%, while our random circuit has drift of ±2%.
+
+
+GHZ state:
+The results are very clear: we get performance increases for every function with every state except 10 qubits.
+Our 10-qubit state is the same speed within drift, and we don't see a performance increase.
+The performance increase starts with 14 qubits, where we see a 1.28x boost which ramps up and reaches 2.05x for 22 qubits. For our bigger states 24, 26 and 28 this settles down to a roughly 2x increase.
+
+The random circuit gains are more extreme. Again we see a smaller increase for small states: 10 qubits and 14 qubits only gain 1.03x (barely outside the drift) and 1.43x. 
+Here the ramp-up happens earlier, reaching 1.97x at 18 qubits already and peaking at 2.15x for 22 qubits. This is interesting since we reached a superlinear gain. We halved the byte count but were able to more than double our performance. 
+This superlinear performance drops, and we settle at 2.08x gains for 26 and 28 qubits.
+
+
+Nsys: Looking at our nsys files for our 28-qubit state we see a similar story:
+
+| kernel/function | old | new | increase |
+|---|---|---|---|
+| single qubit | 44.24 ms | 20.70 ms | 2.14x |
+| CNOT | 18.67 ms | 9.21 ms | 2.03x |
+| memcpy Host-to-Device | 947.27 ms | 470.35 ms | 2.01x |
+| memcpy Device-to-Host | 944.90 ms | 461.98 ms | 2.05x |
+
+The memcpys are closer to 2x since the superlinear gain is due to drift. Looking at the control group (H2D 938.64 ms → 2.00x, D2H 944.37 ms → 2.04x) we have numbers closer to 2x for our copying functions.
+
+Lastly, we achieve those new bandwidth numbers.
+
+| kernel/function | bytes old / new | old | new | theoretical |
+|---|---|---|---|---|
+| single qubit | 8.59 GB / 4.29 GB | 194.2 GB/s (61%) | 207.5 GB/s (65%) | 320 GB/s |
+| CNOT | 4.29 GB / 2.15 GB | 230.1 GB/s (72%) | 233.1 GB/s (73%) | 320 GB/s |
+| Host-to-Device | 4.29 GB / 2.15 GB | 4.53 GB/s (29%) | 4.57 GB/s (29%) | 15.75 GB/s |
+| Device-to-Host | 4.29 GB / 2.15 GB | 4.55 GB/s (29%) | 4.65 GB/s (30%) | 15.75 GB/s |
+
+Error: no benchmark yet
+
+
+
+
+
+### Interpretation
+Was the hypothesis right? Why or why not?
+
+### Decision
+Keep or revert, and what gets merged.
