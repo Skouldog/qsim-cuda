@@ -8,6 +8,11 @@
 #include <random>
 #include <string>
 
+#ifdef QSIM_USE_CUDA
+#include "qsim/gpu/device_buffer.hpp"
+#include "qsim/gpu/gates.hpp"
+#endif
+
 #include "qsim/gates.hpp"
 #include "qsim/precision.hpp"
 #include "qsim/state.hpp"
@@ -90,7 +95,30 @@ static std::vector<Gate> createRandomGates(int qubits, int numGates,
   return gates;
 }
 
-static void runGpu() {}
+#ifdef QSIM_USE_CUDA
+static void runGpu(const std::vector<Gate>& gates, const int stateSize,
+                   std::ofstream& outFile, const int targetQubitProb) {
+  qsim::VectorState state(stateSize);
+
+  qsim::gpu::DeviceBuffer d_buffer = qsim::gpu::upload(state);
+
+  for (std::size_t index = 0; index < gates.size(); ++index) {
+    const Gate& gate = gates[index];
+
+    if (gate.isCNOT) {
+      qsim::gpu::startApplyCnotGate(d_buffer, gate.controlQubit,
+                                    gate.targetQubit);
+    } else {
+      qsim::gpu::startApplySingleQubitGate(d_buffer, gate.targetQubit,
+                                           gate.matrix);
+    }
+    qsim::gpu::download(state, d_buffer);
+
+    outFile << "Gate Number: " << index << ";"
+            << getProbability(state, targetQubitProb) << "\n";
+  }
+}
+#endif
 
 static void runCpu(const std::vector<Gate>& gates, const int stateSize,
                    std::ofstream& outFile, const int targetQubitProb) {
@@ -108,27 +136,50 @@ static void runCpu(const std::vector<Gate>& gates, const int stateSize,
   }
 }
 
+static std::ofstream createFileStream(const int numGates,
+                                      const int targetQubitProb,
+                                      const bool isCpu) {
+  std::string filesuffix =
+      (std::is_same_v<qsim::Real, float>) ? "-float" : "-double";
+
+  if (isCpu)
+    filesuffix.append("-cpu");
+  else
+    filesuffix.append("-gpu");
+
+  std::ofstream outFile(std::filesystem::path(ERROR_BENCH_DIR) /
+                        ("probabilities" + filesuffix + ".txt"));
+
+  outFile << "Number of gates: " << numGates << ";"
+          << "Target Qubit: " << targetQubitProb << "\n"
+          << std::setprecision(17);
+
+  return outFile;
+}
+
 int main() {
   const int numGates = 10000;
   const unsigned int seed = 42;
   const int qubits = 10;
   const int targetQubitProb = 7;
 
-  std::string filesuffix =
-      (std::is_same_v<qsim::Real, float>) ? "-float" : "-double";
+  std::vector<Gate> gates = createRandomGates(qubits, numGates, seed);
 
-  std::ofstream outFile(std::filesystem::path(ERROR_BENCH_DIR) /
-                        ("probabilities" + filesuffix + ".txt"));
+#ifdef QSIM_USE_CUDA
+  std::ofstream outFileGpu = createFileStream(numGates, targetQubitProb, false);
+  if (!outFileGpu.is_open()) {
+    std::cerr << "Error: Could not open file.\n";
+    return 1;
+  }
+
+  runGpu(gates, qubits, outFileGpu, targetQubitProb);
+#endif
+  std::ofstream outFile = createFileStream(numGates, targetQubitProb, true);
 
   if (!outFile.is_open()) {
     std::cerr << "Error: Could not open file.\n";
     return 1;
   }
-  outFile << "Number of gates: " << numGates << ";"
-          << "Target Qubit: " << targetQubitProb << "\n"
-          << std::setprecision(17);
-
-  std::vector<Gate> gates = createRandomGates(qubits, numGates, seed);
 
   runCpu(gates, qubits, outFile, targetQubitProb);
 
