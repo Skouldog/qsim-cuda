@@ -22,7 +22,8 @@ static void BM_roofline(benchmark::State& state) {
     }
   }
   const size_t nAmps = size_t{1} << qubits;
-  state.SetBytesProcessed(state.iterations() * 32 * nAmps);
+  state.SetBytesProcessed(state.iterations() * 2 *
+                          sizeof(std::complex<qsim::Real>) * nAmps);
   state.SetComplexityN(nAmps);
   state.SetItemsProcessed(state.iterations() * nAmps);
 }
