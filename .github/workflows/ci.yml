@@ -5,9 +5,12 @@ jobs:
         runs-on: ubuntu-latest
         steps:
         - uses: actions/checkout@v4
-        - run: cmake --preset debug
-        - run: cmake --build --preset debug
-        - run: ctest --preset debug
+        - run: cmake --preset debug-float
+        - run: cmake --build --preset debug-float
+        - run: ctest --preset debug-float
+        - run: cmake --preset debug-double
+        - run: cmake --build --preset debug-double
+        - run: ctest --preset debug-double
     coverage:
         runs-on: ubuntu-latest
         steps:
