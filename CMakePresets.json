@@ -45,6 +45,15 @@
             }
         },
         {
+            "name": "release-float",
+            "displayName": "Release Float",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "QSIM_PRECISION": "float"
+            }
+        },
+        {
             "name": "coverage",
             "displayName": "Coverage",
             "inherits": "base",
@@ -90,6 +99,10 @@
         {
             "name": "release",
             "configurePreset": "release"
+        },
+        {
+            "name": "release-float",
+            "configurePreset": "release-float"
         },
         {
             "name": "coverage",
