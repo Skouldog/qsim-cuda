@@ -1035,7 +1035,15 @@ In the next run we will briefly use Nsight Compute to analyze clock cycles in mo
 
 ## 2026-12-10 - Float vs Double GPU
 
-TLDR:
+TL;DR:
+We tested double and float as a way to store and manipulate our states, to see how this would impact performance and correctness.
+At 28 qubits (nsys), float makes the single-qubit kernel 2.14x and the CNOT kernel 2.03x faster. End-to-end, the random circuit gains 2.08x–2.15x and the GHZ state 1.97x–2.05x from 22 qubits up. Small states (10 qubits) gain almost nothing, because the per-gate overhead dominates there.
+
+Our memory copies are also about 2x faster (host-to-device 2.01x, device-to-host 2.05x at 28 qubits), since the state is half the size.
+
+The important part was correctness. We compared float against double over 10,000 random gates and recorded P(qubit = 1) after every gate. Across 10 seeds and all 10 target qubits, the maximum error per run ranged from 3.44e-5 to 3.93e-5, and it does not grow with the state size (10, 15 and 20 qubits). Even the worst case, 3.93e-5, is about 25x below the 95% margin of error for 1 million shots (±9.8e-4), so the rounding error stays inside the sampling noise.
+
+We merge this into main and make float the default precision; double stays available through the CMake option `QSIM_PRECISION=double`.
 
 ### Hypothesis
 
@@ -1139,6 +1147,14 @@ Lastly, we achieve those new bandwidth numbers.
 
 #### Error
 
+The error benchmark was run on a different day.
+
+Setup
+- code: perf/float-precision @ 7625ba0, double and float builds in the same Kaggle session.
+- We run the error benchmark on our CPU and GPU backend, with float and double precision, 10'000 gates, Seed 42, with P(qubit 7 = 1), 10-qubit state, where double precision acts as a reference build.
+- Data: [benchmarks/results/2026-12-14-t4-float-error/](../benchmarks/results/2026-12-14-t4-float-error/)
+
+```
 CPU: Number of gates: 10000;Target Qubit: 7
 gates compared:        10000
 exactly equal:         23
@@ -1147,7 +1163,8 @@ median |error|:        1.834e-05
 error after last gate: 3.494e-05
 float epsilon:         1.192e-07
 plot:                  benchmarks/results/2026-12-14-t4-float-error/error-float-vs-double-cpu.png
-
+```
+```
 GPU: Number of gates: 10000;Target Qubit: 7
 gates compared:        10000
 exactly equal:         23
@@ -1156,6 +1173,12 @@ median |error|:        1.834e-05
 error after last gate: 3.494e-05
 float epsilon:         1.192e-07
 plot:                  benchmarks/results/2026-12-14-t4-float-error/error-float-vs-double-gpu.png
+```
+
+Both error benchmarks, on the CPU and the GPU, produce similar numbers; there is a tiny difference for the double runs on CPU and GPU (at most 1.33e-15). The float runs are byte-identical. We will disregard this since it might just be the way computations are handled on each device, and it's not detrimental to our analysis. 
+
+For our GPU run we have the biggest error at gate 9798, with an original probability of 0.52297877621155642 vs 0.5229413594761354 in float.
+
 
 
 
@@ -1163,6 +1186,9 @@ plot:                  benchmarks/results/2026-12-14-t4-float-error/error-float-
 
 
 ### Interpretation
+
+
+#### Speed
 
 Looking back at our original hypothesis. 
 
@@ -1197,7 +1223,60 @@ We can see that for 10 qubits we save 0.13 µs per gate. This is minor in the en
 This effect diminishes with bigger states but still gets diluted at 14 qubits and 18 qubits. 
 Once the per-gate overhead times get minimal compared to our gate times, we can see the gains approaching our linear trajectory.
 
+#### Error 
+
+We will look at the GPU run with the worst error; this gives us the original probability of 0.52297877621155642. 
+
+Calculating the SE with 1,000,000 shots gives us the value ±0.000499472. 
+Looking at this result with the 95% CI we get the value ±0.0009789645. 
+
+So we have [0.52199981, 0.52395774].
+
+Looking at our float probabilities, we have the probability 0.52294136. This is well within our interval. 
+
+
+We can see that the 95% half-width (1.96 · SE) is 9.8e-4 and our max error is 3.742e-5.
+This is way better than our calculated worst case from the hypothesis: 3.742e-5 instead of 1e-3, about 27 times smaller. 
+
+This is a good indicator that the error from rounding is well within the normal sampling noise. 
+
+To make sure this was not a fortunate run, we also ran an error sweep benchmark. The folders don't contain the raw data to avoid cluttering the GitHub. All the summaries can be found in their respective folders.
+
+Setup (sweeps)
+- CPU: laptop, Intel(R) Core(TM) Ultra 7 258V, CPU backend only
+- Seed sweep: perf/float-precision @ b490fc7, presets Debug and Debug Float
+- Size sweep: perf/float-precision @ d40f630, presets Release and Release Float; `qubits` was set by hand to 15, then 20 (the commit holds 20). The 10-qubit rows are the seed-sweep files for seeds 42–44.
+- Release and Debug produce byte-identical files (spot check: 20 qubits, seed 42, 500 gates)
+
+We ran across seeds. Seeds 42 to 51 on a 10-qubit state with every qubit as a target. 
+[10 qubit seed sweep](../benchmarks/results/2026-12-14-cpu-float-error-seeds/)
+
+We can see that across all 100 seed × qubit pairs, the max error ranged from 3.44e-5 to 3.93e-5. 
+This is within our 95% half-width and shows that different seeds don't have a major influence on our max error.
+Neither does the target qubit.
+
+
+And seeds 42 to 44 on a 10, 15 and 20 qubit state with 7 as a target qubit.
+[10, 15, 20 qubit size sweep](../benchmarks/results/2026-12-14-cpu-float-error-sizes/)
+
+This is to check whether big states behave differently. 
+
+| qubits | pairs | smallest max | median max | largest max |
+|---:|---:|---:|---:|---:|
+| 10 | 3 | 3.496e-05 | 3.579e-05 | 3.742e-05 |
+| 15 | 3 | 3.458e-05 | 3.562e-05 | 3.686e-05 |
+| 20 | 3 | 3.436e-05 | 3.557e-05 | 3.669e-05 |
+
+
+We can see that the median varies from 3.557e-05 to 3.579e-05; this is smaller than the seed spread and shows that the error does not grow with the state size.
+
+
+
+
 
 
 ### Decision
-Keep or revert, and what gets merged.
+
+Seeing that the rounding errors are indistinguishable from noise and they provide us with a nearly 2x increase in performance, we will merge this branch into the main branch. We will use float as the new default to store our amplitudes, and keep double available through the CMake option `QSIM_PRECISION=double`.
+
+
