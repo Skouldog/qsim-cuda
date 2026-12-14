@@ -162,14 +162,15 @@ static std::ofstream createFileStream(const int numGates,
 }
 
 int main() {
-  const int numRuns = 10;
+  const int numRuns = 3;
   const int numGates = 10000;
-  const int qubits = 10;
+  const int qubits = 20;
 
   for (int run = 42; run < numRuns + 42; ++run) {
     std::vector<Gate> gates =
         createRandomGates(qubits, numGates, run);  // run index = seed
-    for (int targetQubit = 0; targetQubit < qubits; ++targetQubit) {
+
+    for (int targetQubit = 7; targetQubit < 8; ++targetQubit) {
 #ifdef QSIM_USE_CUDA
       std::ofstream outFileGpu =
           createFileStream(numGates, targetQubit, false, run, qubits);
