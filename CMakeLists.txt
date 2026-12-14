@@ -8,7 +8,7 @@ option(QSIM_USE_CUDA "Build with CUDA backend" OFF)
 option(QSIM_COVERAGE "Enable coverage instrumentation" OFF)
 option(QSIM_BENCHMARK "Build benchmarks" OFF)
 set(QSIM_GPU_BLOCK_SIZE "64" CACHE STRING "Block Size for Kernel")
-set(QSIM_PRECISION "double" CACHE STRING "Variable type to store Amplitudes: double or float")
+set(QSIM_PRECISION "float" CACHE STRING "Variable type to store Amplitudes: double or float")
 
 
 set(CMAKE_CXX_STANDARD 20)
