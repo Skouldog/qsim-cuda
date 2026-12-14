@@ -1137,7 +1137,16 @@ Lastly, we achieve those new bandwidth numbers.
 | Host-to-Device | 4.29 GB / 2.15 GB | 4.53 GB/s (29%) | 4.57 GB/s (29%) | 15.75 GB/s |
 | Device-to-Host | 4.29 GB / 2.15 GB | 4.55 GB/s (29%) | 4.65 GB/s (30%) | 15.75 GB/s |
 
-Error: no benchmark yet
+#### Error
+
+Number of gates: 10000;Target Qubit: 7
+gates compared:        10000
+exactly equal:         23
+max |error|:           3.742e-05 (after 9798 gates)
+median |error|:        1.834e-05
+error after last gate: 3.494e-05
+float epsilon:         1.192e-07
+plot:                  benchmarks/results/error-float-vs-double.png
 
 
 
