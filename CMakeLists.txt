@@ -135,6 +135,25 @@ target_compile_options(qsim_tests PRIVATE -Wall -Wextra)
 
 target_link_libraries(qsim_tests PRIVATE qsim_core GTest::gtest_main nlohmann_json::nlohmann_json)
 
+
+
+add_custom_target(bench-error
+    COMMAND $<TARGET_FILE:qsim_error_bench>
+    COMMENT "Running  error benchmark -> benchmarks/results/"
+    VERBATIM)
+add_dependencies(bench-error qsim_error_bench)
+add_executable(qsim_error_bench  
+      benchmarks/error_bench.cpp    
+    )
+
+target_link_libraries(qsim_error_bench PRIVATE qsim_core)
+target_compile_definitions(qsim_error_bench PRIVATE ERROR_BENCH_DIR="${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/results/")
+
+target_compile_options(qsim_error_bench PRIVATE -Wall -Wextra)
+
+
+
+
 if(QSIM_BENCHMARK)
   add_executable(qsim_bench benchmarks/gate_bench.cpp benchmarks/circuit_bench.cpp benchmarks/roofline_bench.cpp)
   if(QSIM_USE_CUDA)
