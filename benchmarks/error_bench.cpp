@@ -138,7 +138,8 @@ static void runCpu(const std::vector<Gate>& gates, const int stateSize,
 
 static std::ofstream createFileStream(const int numGates,
                                       const int targetQubitProb,
-                                      const bool isCpu) {
+                                      const bool isCpu, const int seed,
+                                      const int qubits) {
   std::string filesuffix =
       (std::is_same_v<qsim::Real, float>) ? "-float" : "-double";
 
@@ -148,42 +149,50 @@ static std::ofstream createFileStream(const int numGates,
     filesuffix.append("-gpu");
 
   std::ofstream outFile(std::filesystem::path(ERROR_BENCH_DIR) /
-                        ("probabilities" + filesuffix + ".txt"));
+                        ("probabilities" + filesuffix + "-seed" +
+                         std::to_string(seed) + "-q" +
+                         std::to_string(targetQubitProb) + "-n" +
+                         std::to_string(qubits) + ".txt"));
 
   outFile << "Number of gates: " << numGates << ";"
-          << "Target Qubit: " << targetQubitProb << "\n"
+          << "Target Qubit: " << targetQubitProb << "; Seed: " << seed << "\n"
           << std::setprecision(17);
 
   return outFile;
 }
 
 int main() {
+  const int numRuns = 10;
   const int numGates = 10000;
-  const unsigned int seed = 42;
   const int qubits = 10;
-  const int targetQubitProb = 7;
 
-  std::vector<Gate> gates = createRandomGates(qubits, numGates, seed);
-
+  for (int run = 42; run < numRuns + 42; ++run) {
+    std::vector<Gate> gates =
+        createRandomGates(qubits, numGates, run);  // run index = seed
+    for (int targetQubit = 0; targetQubit < qubits; ++targetQubit) {
 #ifdef QSIM_USE_CUDA
-  std::ofstream outFileGpu = createFileStream(numGates, targetQubitProb, false);
-  if (!outFileGpu.is_open()) {
-    std::cerr << "Error: Could not open file.\n";
-    return 1;
-  }
+      std::ofstream outFileGpu =
+          createFileStream(numGates, targetQubit, false, run, qubits);
+      if (!outFileGpu.is_open()) {
+        std::cerr << "Error: Could not open file.\n";
+        return 1;
+      }
 
-  runGpu(gates, qubits, outFileGpu, targetQubitProb);
+      runGpu(gates, qubits, outFileGpu, targetQubit);
 #endif
-  std::ofstream outFile = createFileStream(numGates, targetQubitProb, true);
+      std::ofstream outFile =
+          createFileStream(numGates, targetQubit, true, run, qubits);
 
-  if (!outFile.is_open()) {
-    std::cerr << "Error: Could not open file.\n";
-    return 1;
+      if (!outFile.is_open()) {
+        std::cerr << "Error: Could not open file.\n";
+        return 1;
+      }
+
+      runCpu(gates, qubits, outFile, targetQubit);
+
+      outFile.close();
+    }
   }
-
-  runCpu(gates, qubits, outFile, targetQubitProb);
-
-  outFile.close();
 
   return 0;
 }
