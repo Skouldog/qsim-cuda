@@ -1,14 +1,19 @@
 """Compare the float and double runs of the error benchmark.
 
     ./.venv/bin/python scripts/compare_error.py
+    ./.venv/bin/python scripts/compare_error.py --backend gpu
     ./.venv/bin/python scripts/compare_error.py --show
     ./.venv/bin/python scripts/compare_error.py --float A.txt --double B.txt --out C.png
 
-Reads the two files written by the `bench-error` target, one from the Debug
-preset and one from Debug Float.  Both builds use the same seed, so line N of
-both files comes from the same circuit after the same gates.  The double run
-is the reference: its own rounding error (~1e-16) is about nine orders of
-magnitude below float's (~1e-7).
+Reads the two files written by the `bench-error` target for one backend, one
+from a double build and one from a float build:
+probabilities-<precision>-<backend>.txt.  Both builds use the same seed, so
+line N of both files comes from the same circuit after the same gates.  The
+double run is the reference: its own rounding error (~1e-16) is about nine
+orders of magnitude below float's (~1e-7).
+
+--backend picks the pair (cpu or gpu, default cpu).  --double, --float and
+--out override single paths, e.g. for a run kept in a dated folder.
 
 For every gate it computes the absolute error |p_float - p_double| of the
 measured probability, prints a summary and plots the error against the
@@ -21,9 +26,7 @@ import sys
 import matplotlib.pyplot as plt
 import numpy as np
 
-DEFAULT_DOUBLE = "benchmarks/results/probabilities-double.txt"
-DEFAULT_FLOAT = "benchmarks/results/probabilities-float.txt"
-DEFAULT_OUT = "benchmarks/results/error-float-vs-double.png"
+RESULTS_DIR = "benchmarks/results"
 
 # Distance from 1.0 to the next representable float (2^-23): the size of one
 # rounding step for numbers around 1, drawn as a reference line.
@@ -54,14 +57,21 @@ def without_zeros(values):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--double", default=DEFAULT_DOUBLE, help="reference run")
-    parser.add_argument("--float", default=DEFAULT_FLOAT, help="measured run")
-    parser.add_argument("--out", default=DEFAULT_OUT, help="where the plot goes")
+    parser.add_argument("--backend", choices=["cpu", "gpu"], default="cpu",
+                        help="which run to compare")
+    parser.add_argument("--double", help="reference run (default: from --backend)")
+    parser.add_argument("--float", help="measured run (default: from --backend)")
+    parser.add_argument("--out", help="where the plot goes (default: from --backend)")
     parser.add_argument("--show", action="store_true", help="open a window")
     opts = parser.parse_args()
 
-    header_d, gates_d, p_double = load(opts.double)
-    header_f, gates_f, p_float = load(opts.float)
+    # An explicit path wins; otherwise the backend decides the file names.
+    double_path = opts.double or f"{RESULTS_DIR}/probabilities-double-{opts.backend}.txt"
+    float_path = opts.float or f"{RESULTS_DIR}/probabilities-float-{opts.backend}.txt"
+    out_path = opts.out or f"{RESULTS_DIR}/error-float-vs-double-{opts.backend}.png"
+
+    header_d, gates_d, p_double = load(double_path)
+    header_f, gates_f, p_float = load(float_path)
 
     # Only lines from the same circuit may be compared.
     if header_d != header_f or gates_d != gates_f:
@@ -72,7 +82,7 @@ def main():
     applied = np.array(gates_d) + 1
     worst = int(np.argmax(error))
 
-    print(header_d)
+    print(f"{opts.backend.upper()}: {header_d}")
     print(f"gates compared:        {len(error)}")
     print(f"exactly equal:         {int(np.sum(error == 0))}")
     print(f"max |error|:           {error[worst]:.3e} (after {applied[worst]} gates)")
@@ -89,11 +99,11 @@ def main():
     ax.set_yscale("log")
     ax.set_xlabel("gates applied")
     ax.set_ylabel("absolute error of P(target qubit = 1)")
-    ax.set_title(header_d.replace(";", ", "))
+    ax.set_title(f"{opts.backend.upper()}: " + header_d.replace(";", ", "))
     ax.legend()
     fig.tight_layout()
-    fig.savefig(opts.out, dpi=150)
-    print(f"plot:                  {opts.out}")
+    fig.savefig(out_path, dpi=150)
+    print(f"plot:                  {out_path}")
 
     if opts.show:
         plt.show()
