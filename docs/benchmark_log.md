@@ -1139,14 +1139,24 @@ Lastly, we achieve those new bandwidth numbers.
 
 #### Error
 
-Number of gates: 10000;Target Qubit: 7
+CPU: Number of gates: 10000;Target Qubit: 7
+gates compared:        10000
+exactly equal:         23
+max |error|:           3.742e-05 (after 9800 gates)
+median |error|:        1.834e-05
+error after last gate: 3.494e-05
+float epsilon:         1.192e-07
+plot:                  benchmarks/results/2026-12-14-t4-float-error/error-float-vs-double-cpu.png
+
+GPU: Number of gates: 10000;Target Qubit: 7
 gates compared:        10000
 exactly equal:         23
 max |error|:           3.742e-05 (after 9798 gates)
 median |error|:        1.834e-05
 error after last gate: 3.494e-05
 float epsilon:         1.192e-07
-plot:                  benchmarks/results/error-float-vs-double.png
+plot:                  benchmarks/results/2026-12-14-t4-float-error/error-float-vs-double-gpu.png
+
 
 
 
