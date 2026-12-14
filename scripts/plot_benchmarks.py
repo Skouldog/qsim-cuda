@@ -83,7 +83,9 @@ import matplotlib.pyplot as plt
 DEFAULT_RESULTS = "benchmarks/results/latest.json"
 DEFAULT_OUTDIR = "benchmarks/results/latest"
 DEFAULT_SAVEDIR = "benchmarks/results"
-BYTES_PER_AMPLITUDE = 16  # std::complex<double>
+# Bytes of one amplitude: std::complex<float> = 8, std::complex<double> = 16.
+# Runs saved before the precision went into the JSON context were all double.
+BYTES_PER_AMPLITUDE = {"float": 8, "double": 16}
 
 # The family that measures the memory ceiling.  Curves in the overlay are
 # expressed as a percentage of it when it is present.
@@ -605,11 +607,14 @@ def compare_report(old_path, new_path, families, outdir):
 # plotting
 # --------------------------------------------------------------------------
 
+def bytes_per_amplitude(context):
+    """Bytes of one amplitude in the run that wrote this context."""
+    return BYTES_PER_AMPLITUDE[context.get("precision", "double")]
 
 def cache_edges(context):
     """Qubit count at which the statevector first exceeds each cache level."""
     return [
-        ("L%d" % c["level"], math.log2(c["size"] / BYTES_PER_AMPLITUDE))
+        ("L%d" % c["level"], math.log2(c["size"] / bytes_per_amplitude(context)))
         for c in context.get("caches", [])
         if c.get("type") in ("Data", "Unified")
     ]
