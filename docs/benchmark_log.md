@@ -1271,12 +1271,7 @@ This is to check whether big states behave differently.
 We can see that the median varies from 3.557e-05 to 3.579e-05; this is smaller than the seed spread and shows that the error does not grow with the state size.
 
 
-
-
-
-
 ### Decision
 
 Seeing that the rounding errors are indistinguishable from noise and they provide us with a nearly 2x increase in performance, we will merge this branch into the main branch. We will use float as the new default to store our amplitudes, and keep double available through the CMake option `QSIM_PRECISION=double`.
-
 
