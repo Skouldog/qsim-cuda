@@ -37,10 +37,37 @@ This log will document every benchmark run. It acts as a basis for further optim
 - [2026-12-05 - Naive GPU Benchmark](#2026-12-05---naive-gpu-benchmark)
   - [Setup](#setup-1)
   - [CPU-GPU Crossover](#cpu-gpu-crossover)
-  - [Speedup comparison](#speedup-comparison)
-  - [GPU time analysis](#gpu-time-analysis)
+  - [End-to-end speedup](#end-to-end-speedup)
+  - [Where the GPU time goes (nsys, 28 qubits)](#where-the-gpu-time-goes-nsys-28-qubits)
+  - [Kernels are memory bound](#kernels-are-memory-bound)
+  - [Why GHZ gets 2.5x and random 28x](#why-ghz-gets-25x-and-random-28x)
   - [Future](#future)
-
+- [2026-12-08 - Block Size Sweep GPU](#2026-12-08---block-size-sweep-gpu)
+  - [TL;DR](#tldr)
+  - [Hypothesis](#hypothesis)
+  - [Change](#change)
+  - [Setup](#setup-2)
+  - [Results](#results-1)
+  - [Interpretation](#interpretation)
+  - [Decision](#decision)
+  - [What's next](#whats-next)
+- [2026-12-10 - Float vs Double GPU](#2026-12-10---float-vs-double-gpu)
+  - [TL;DR](#tldr-1)
+  - [Hypothesis](#hypothesis-1)
+  - [Change](#change-1)
+  - [Setup](#setup-3)
+  - [Results](#results-2)
+  - [Interpretation](#interpretation-1)
+  - [Decision](#decision-1)
+- [2026-12-15 - GPU Roofline](#2026-12-15---gpu-roofline)
+  - [TL;DR](#tldr-2)
+  - [Hypothesis](#hypothesis-2)
+  - [Change](#change-2)
+  - [Setup](#setup-4)
+  - [Results](#results-3)
+  - [Interpretation](#interpretation-2)
+  - [Limitations](#limitations-1)
+  - [Decision](#decision-2)
 
 
 ## Setup 
@@ -849,7 +876,7 @@ We should check how this speed compares once we pin our state in memory instead 
 
 ## 2026-12-08 - Block Size Sweep GPU
 
-TL;DR:
+### TL;DR:
 We tested the block sizes (32, 64, 128, 256, 512, 1024) and checked whether they influence performance.
 Block sizes 512 and 1024 tended to suffer in performance for our random circuit, while all block sizes performed similarly in our GHZ state. 
 For our random circuit the block sizes 32 and 64 excelled at small states. 
@@ -1035,7 +1062,7 @@ In the next run we will briefly use Nsight Compute to analyze clock cycles in mo
 
 ## 2026-12-10 - Float vs Double GPU
 
-TL;DR:
+### TL;DR:
 We tested double and float as a way to store and manipulate our states, to see how this would impact performance and correctness.
 At 28 qubits (nsys), float makes the single-qubit kernel 2.14x and the CNOT kernel 2.03x faster. End-to-end, the random circuit gains 2.08x–2.15x and the GHZ state 1.97x–2.05x from 22 qubits up. Small states (10 qubits) gain almost nothing, because the per-gate overhead dominates there.
 
