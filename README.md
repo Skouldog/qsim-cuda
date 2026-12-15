@@ -12,6 +12,7 @@ This is a quantum state-vector simulator written in C++ and CUDA, measured on Ka
 - Each GPU optimization documented as hypothesis, results, interpretation and decision in the [benchmark log](docs/benchmark_log.md).
 
 ![Run time of the 100-gate random circuit against qubit count for the CPU version, GPU v0.3.0 and GPU v0.4.0](docs/img/rnd_circuit_versions.png)
+
 *Median run times on Kaggle. The CPU and GPU v0.3.0 curves are from one session (2026-12-05), the GPU v0.4.0 curve from another (2026-12-15).*
 
 ## Features
@@ -96,7 +97,7 @@ Copying the state from host to device reaches 4.45 GB/s, which is 28% of the PCI
 
 
 <details>
-<summary>v0.3.0, first CUDA backend: 28x over the 4-core CPU on the random circuit</summary>
+<summary>v0.3.0, first CUDA backend: 28x over the 4-thread CPU on the random circuit</summary>
 
 ### [v0.3.0](https://github.com/Skouldog/qsim-cuda/tree/v0.3.0): CUDA-naive (old)
 
