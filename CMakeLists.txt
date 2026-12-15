@@ -159,7 +159,12 @@ target_compile_options(qsim_error_bench PRIVATE -Wall -Wextra)
 if(QSIM_BENCHMARK)
   add_executable(qsim_bench benchmarks/gate_bench.cpp benchmarks/circuit_bench.cpp benchmarks/roofline_bench.cpp)
   if(QSIM_USE_CUDA)
-    target_sources(qsim_bench PRIVATE benchmarks/gpu/circuit_bench.cpp)
+    target_sources(qsim_bench PRIVATE benchmarks/gpu/circuit_bench.cpp benchmarks/gpu/roofline_bench.cu)
+
+    target_include_directories(qsim_bench PRIVATE src/gpu/)
+
+    target_compile_definitions(qsim_bench PRIVATE QSIM_GPU_BLOCK_SIZE=${QSIM_GPU_BLOCK_SIZE})
+
   endif()
   target_compile_options(qsim_bench PRIVATE -Wall -Wextra)
   target_link_libraries(qsim_bench PRIVATE qsim_core benchmark::benchmark_main)

@@ -37,10 +37,37 @@ This log will document every benchmark run. It acts as a basis for further optim
 - [2026-12-05 - Naive GPU Benchmark](#2026-12-05---naive-gpu-benchmark)
   - [Setup](#setup-1)
   - [CPU-GPU Crossover](#cpu-gpu-crossover)
-  - [Speedup comparison](#speedup-comparison)
-  - [GPU time analysis](#gpu-time-analysis)
+  - [End-to-end speedup](#end-to-end-speedup)
+  - [Where the GPU time goes (nsys, 28 qubits)](#where-the-gpu-time-goes-nsys-28-qubits)
+  - [Kernels are memory bound](#kernels-are-memory-bound)
+  - [Why GHZ gets 2.5x and random 28x](#why-ghz-gets-25x-and-random-28x)
   - [Future](#future)
-
+- [2026-12-08 - Block Size Sweep GPU](#2026-12-08---block-size-sweep-gpu)
+  - [TL;DR](#tldr)
+  - [Hypothesis](#hypothesis)
+  - [Change](#change)
+  - [Setup](#setup-2)
+  - [Results](#results-1)
+  - [Interpretation](#interpretation)
+  - [Decision](#decision)
+  - [What's next](#whats-next)
+- [2026-12-10 - Float vs Double GPU](#2026-12-10---float-vs-double-gpu)
+  - [TL;DR](#tldr-1)
+  - [Hypothesis](#hypothesis-1)
+  - [Change](#change-1)
+  - [Setup](#setup-3)
+  - [Results](#results-2)
+  - [Interpretation](#interpretation-1)
+  - [Decision](#decision-1)
+- [2026-12-15 - GPU Roofline](#2026-12-15---gpu-roofline)
+  - [TL;DR](#tldr-2)
+  - [Hypothesis](#hypothesis-2)
+  - [Change](#change-2)
+  - [Setup](#setup-4)
+  - [Results](#results-3)
+  - [Interpretation](#interpretation-2)
+  - [Limitations](#limitations-1)
+  - [Decision](#decision-2)
 
 
 ## Setup 
@@ -849,7 +876,7 @@ We should check how this speed compares once we pin our state in memory instead 
 
 ## 2026-12-08 - Block Size Sweep GPU
 
-TL;DR:
+### TL;DR:
 We tested the block sizes (32, 64, 128, 256, 512, 1024) and checked whether they influence performance.
 Block sizes 512 and 1024 tended to suffer in performance for our random circuit, while all block sizes performed similarly in our GHZ state. 
 For our random circuit the block sizes 32 and 64 excelled at small states. 
@@ -1035,7 +1062,7 @@ In the next run we will briefly use Nsight Compute to analyze clock cycles in mo
 
 ## 2026-12-10 - Float vs Double GPU
 
-TL;DR:
+### TL;DR:
 We tested double and float as a way to store and manipulate our states, to see how this would impact performance and correctness.
 At 28 qubits (nsys), float makes the single-qubit kernel 2.14x and the CNOT kernel 2.03x faster. End-to-end, the random circuit gains 2.08x–2.15x and the GHZ state 1.97x–2.05x from 22 qubits up. Small states (10 qubits) gain almost nothing, because the per-gate overhead dominates there.
 
@@ -1275,3 +1302,56 @@ We can see that the median varies from 3.557e-05 to 3.579e-05; this is smaller t
 
 Seeing that the rounding errors are indistinguishable from noise and they provide us with a nearly 2x increase in performance, we will merge this branch into the main branch. We will use float as the new default to store our amplitudes, and keep double available through the CMake option `QSIM_PRECISION=double`.
 
+## 2026-12-15 - GPU Roofline
+
+### TL;DR
+
+We measured a simple in-place scale kernel to have a measured practical ceiling. Our roofline achieves 250.75 GB/s, with our single-qubit kernel reaching 82.7% and CNOT reaching 93% of that ceiling (64.8% and 72.9% compared with the theoretical limit of 320 GB/s).
+The measured ceiling only reaches 250.75 GB/s, most likely because ECC is turned on, which according to NVIDIA costs roughly 20% of the bandwidth.
+
+### Hypothesis
+
+For this test we did not come up with a hypothesis, as it's merely a reference point for our past and future runs.
+
+### Change
+
+This is the GPU equivalent of our CPU roofline benchmark. We read each amplitude, scale it in place and write it back.
+
+### Setup
+
+- Code: bench/gpu-roofline @ c3f9a54
+- GPU and host: nvidia-smi.txt in the run folder
+- Float, block size 64, Kaggle T4, same session for the roofline and the gates
+- Roofline and gate kernel times both from [nsys at 28 qubits](../benchmarks/results/2026-12-15-t4-roofline/)
+
+### Results
+
+| kernel (28 qubits, float) | bytes moved | median kernel time | bandwidth   | % of measured ceiling | % of spec (320 GB/s) |
+| ------------------------- | ----------- | ------------------ | ----------- | --------------------- | -------------------- |
+| Roofline (in-place scale) | 4 GiB       | 17.13 ms           | 250.75 GB/s | 100%                  | 78.4%                |
+| Single-qubit gate         | 4 GiB       | 20.70 ms           | 207.49 GB/s | 82.7%                 | 64.8%                |
+| CNOT gate                 | 2 GiB       | 9.21 ms            | 233.14 GB/s | 93.0%                 | 72.9%                |
+
+
+At 18 qubits we see a spike in bandwidth with 389.82 GB/s. After that we plateau from 22 to 28 qubits at 238–244 GB/s.
+For fewer qubits, we are dominated by launch and synchronization overhead.
+
+### Interpretation
+
+At 18 qubits our state is 2^18 * 4 * 2 bytes = 2 MiB big. The L2 cache of the T4 is 4 MiB big. So our whole state fits, and we get numbers higher than our theoretical bandwidth, which applies to DRAM.
+
+At higher qubit counts we see that our measured ceiling of 250.75 GB/s is substantially lower than our 320 GB/s theoretical limit.
+
+Why the ceiling is below 320 GB/s: the Kaggle T4 runs with ECC enabled. nvidia-smi shows the ECC error counter, and 15360 MiB of memory, which is 16 GiB minus the 6.25% that NVIDIA reserves for ECC bits. According to NVIDIA, fetching the ECC bits on GDDR memory reduces the effective bandwidth by approximately 20% [(CUDA C++ Best Practices Guide, §9.2.1)](https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html#theoretical-bandwidth-calculation). 80% of 320 GB/s is 256 GB/s, close to our 250.75 GB/s.
+
+Our CNOT gate reaches 93% of our measured ceiling while our single-qubit gate reaches 82.7%. The next step is to optimize our single-qubit gate to try to close that gap.
+
+### Limitations
+  - Only block size 64 was measured
+  - The ECC state is deduced from nvidia-smi.txt, not measured
+
+
+### Decision
+
+We will merge this branch since we did not change core code and simply added an extra benchmark.
+From now on we will also report against both bandwidth ceilings.
