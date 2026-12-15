@@ -19,9 +19,12 @@ jobs:
             - run: cmake --preset coverage
             - run: cmake --build --preset coverage
             - run: ctest --preset coverage
-            - run: gcovr --root . --filter src/ --filter include/ --cobertura coverage.xml build/coverage
+            - run: gcovr --root . --filter src/ --filter include/ --cobertura coverage.xml build/coverage --exclude-throw-branches
             - uses: codecov/codecov-action@v5
               with:
+                files: coverage.xml
+                disable_search: true
+                plugins: noop
                 token: ${{ secrets.CODECOV_TOKEN }}
     build-benchmark:
         runs-on: ubuntu-latest
