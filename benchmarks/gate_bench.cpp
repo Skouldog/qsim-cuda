@@ -1,8 +1,10 @@
 #include <benchmark/benchmark.h>
 
-#include "qsim/gates.hpp"
-#include "qsim/state.hpp"
+#include <complex>
 
+#include "qsim/gates.hpp"
+#include "qsim/precision.hpp"
+#include "qsim/state.hpp"
 static void BM_applySingleQubitGate(benchmark::State& state) {
   const int64_t amplitudes = int64_t{1} << state.range(0);
   qsim::VectorState qState(state.range(0));
@@ -10,7 +12,8 @@ static void BM_applySingleQubitGate(benchmark::State& state) {
   for (auto _ : state) {
     qsim::applySingleQubitGate(qState, 0, gate);
   }
-  state.SetBytesProcessed(state.iterations() * 2 * amplitudes * 16);
+  state.SetBytesProcessed(state.iterations() * 2 * amplitudes *
+                          sizeof(std::complex<qsim::Real>));
   state.SetComplexityN(amplitudes);
   state.SetItemsProcessed(state.iterations() * amplitudes);
 }
@@ -28,7 +31,8 @@ static void BM_applySingleQubitGateTargetSweep(benchmark::State& state) {
   for (auto _ : state) {
     qsim::applySingleQubitGate(qState, target, gate);
   }
-  state.SetBytesProcessed(state.iterations() * 2 * amplitudes * 16);
+  state.SetBytesProcessed(state.iterations() * 2 * amplitudes *
+                          sizeof(std::complex<qsim::Real>));
   state.SetItemsProcessed(state.iterations() * amplitudes);
 }
 
@@ -52,7 +56,8 @@ static void BM_applyCnotGate(benchmark::State& state) {
   for (auto _ : state) {
     qsim::applyCnotGate(qState, 0, 1);
   }
-  state.SetBytesProcessed(state.iterations() * 2 * pairs * 16);
+  state.SetBytesProcessed(state.iterations() * 2 * pairs *
+                          sizeof(std::complex<qsim::Real>));
   state.SetComplexityN(pairs);
   state.SetItemsProcessed(state.iterations() * pairs);
 }

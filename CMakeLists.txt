@@ -8,6 +8,7 @@ option(QSIM_USE_CUDA "Build with CUDA backend" OFF)
 option(QSIM_COVERAGE "Enable coverage instrumentation" OFF)
 option(QSIM_BENCHMARK "Build benchmarks" OFF)
 set(QSIM_GPU_BLOCK_SIZE "64" CACHE STRING "Block Size for Kernel")
+set(QSIM_PRECISION "float" CACHE STRING "Variable type to store Amplitudes: double or float")
 
 
 set(CMAKE_CXX_STANDARD 20)
@@ -40,6 +41,7 @@ if(QSIM_BENCHMARK)
             --benchmark_report_aggregates_only=true
             --benchmark_out_format=json
             --benchmark_out=${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/results/latest.json
+            --benchmark_context=precision=${QSIM_PRECISION}
     COMMENT "Running benchmarks -> benchmarks/results/latest.json"
     VERBATIM)
   add_dependencies(bench qsim_bench)
@@ -52,6 +54,7 @@ if(QSIM_BENCHMARK)
               --benchmark_repetitions=20
               --benchmark_out_format=json
               --benchmark_out=${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/results/latest.json
+              --benchmark_context=precision=${QSIM_PRECISION}
       COMMENT "Running GPU benchmarks -> benchmarks/results/latest.json"
       VERBATIM)
     add_dependencies(bench-gpu qsim_bench)
@@ -81,6 +84,8 @@ FetchContent_MakeAvailable(googletest json)
 add_library(qsim_core src/state.cpp src/gates.cpp src/circuit.cpp src/operation.cpp)
 target_include_directories(qsim_core PUBLIC include)
 target_compile_options(qsim_core PRIVATE -Wall -Wextra)
+target_compile_definitions(qsim_core PUBLIC QSIM_PRECISION=${QSIM_PRECISION})
+
 find_package(OpenMP)
 if(OpenMP_CXX_FOUND)
     target_link_libraries(qsim_core PUBLIC OpenMP::OpenMP_CXX)
@@ -131,6 +136,25 @@ target_compile_definitions(qsim_tests PRIVATE TEST_RESOURCE_DIR="${CMAKE_CURRENT
 target_compile_options(qsim_tests PRIVATE -Wall -Wextra)
 
 target_link_libraries(qsim_tests PRIVATE qsim_core GTest::gtest_main nlohmann_json::nlohmann_json)
+
+
+
+add_custom_target(bench-error
+    COMMAND $<TARGET_FILE:qsim_error_bench>
+    COMMENT "Running  error benchmark -> benchmarks/results/"
+    VERBATIM)
+add_dependencies(bench-error qsim_error_bench)
+add_executable(qsim_error_bench  
+      benchmarks/error_bench.cpp    
+    )
+
+target_link_libraries(qsim_error_bench PRIVATE qsim_core)
+target_compile_definitions(qsim_error_bench PRIVATE ERROR_BENCH_DIR="${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/results/")
+
+target_compile_options(qsim_error_bench PRIVATE -Wall -Wextra)
+
+
+
 
 if(QSIM_BENCHMARK)
   add_executable(qsim_bench benchmarks/gate_bench.cpp benchmarks/circuit_bench.cpp benchmarks/roofline_bench.cpp)

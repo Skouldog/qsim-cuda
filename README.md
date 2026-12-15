@@ -118,21 +118,22 @@ Total call time for one operation on a 24-qubit state.
 Important: To build this library you need CMake >= 3.25 and C++20.
 We also use GoogleTest, GoogleBenchmark and nlohmann/json, which get automatically fetched. This requires internet.
 We also use OpenMP to manage our multi-threading, which defaults to single core if it is not found.
+Amplitudes are stored as float by default. For double precision, use the `debug-double` / `release-double` presets, or configure with `-DQSIM_PRECISION=double`.
 
 
 ### Build and test
 
 ```bash
-cmake --preset debug
-cmake --build --preset debug
-ctest --preset debug
+cmake --preset debug-float
+cmake --build --preset debug-float
+ctest --preset debug-float
 ```
 
 ### Release build
 
 ```bash
-cmake --preset release
-cmake --build --preset release
+cmake --preset release-float
+cmake --build --preset release-float
 ```
 
 ### Run benchmarks

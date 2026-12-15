@@ -9,6 +9,7 @@
 #include <numbers>
 #include <utility>
 
+#include "qsim/precision.hpp"
 #include "qsim/state.hpp"
 
 // Possible additions:  CZ, SWAP, Toffoli, controlled Rotation CR(θ)
@@ -31,7 +32,8 @@ Matrix2 t() {
   std::complex<double> phase =
       std::polar(1.0, std::numbers::pi / 4.0);  // e^{iπ/4}
 
-  return {{{{{1, 0}, {0, 0}}}, {{{0, 0}, phase}}}};
+  return {
+      {{{{1, 0}, {0, 0}}}, {{{0, 0}, static_cast<std::complex<Real>>(phase)}}}};
 }
 
 Matrix2 rz(double angle) {
@@ -41,7 +43,8 @@ Matrix2 rz(double angle) {
   std::complex<double> diag1 =
       std::polar(1.0, 1.0 * angle / 2);  // e^{i*angle/2}
 
-  return {{{{diag0, {0, 0}}}, {{{0, 0}, diag1}}}};
+  return {{{{static_cast<std::complex<Real>>(diag0), {0, 0}}},
+           {{{0, 0}, static_cast<std::complex<Real>>(diag1)}}}};
 }
 
 }  // namespace gates
@@ -54,7 +57,7 @@ Matrix2 rz(double angle) {
  */
 void applySingleQubitGate(qsim::VectorState& state, int qubit,
                           const Matrix2& matrix) {
-  std::complex<double>* ptrAmps = state.data();
+  std::complex<Real>* ptrAmps = state.data();
 
 #pragma omp parallel for if (state.getQubitSize() >= kMultiThreadThreshold)
   for (std::size_t pairNumber = 0; pairNumber < state.getSize() / 2;
@@ -62,7 +65,7 @@ void applySingleQubitGate(qsim::VectorState& state, int qubit,
     std::pair<std::size_t, std::size_t> pairIndices =
         qsim::detail::getPairIndices(pairNumber, qubit);
 
-    std::pair<std::complex<double>, std::complex<double>> pairAmplitudes;
+    std::pair<std::complex<Real>, std::complex<Real>> pairAmplitudes;
 
     // Get Amplitudes from state
     pairAmplitudes.first = ptrAmps[pairIndices.first];
@@ -82,7 +85,7 @@ void applySingleQubitGate(qsim::VectorState& state, int qubit,
  */
 void applyCnotGate(qsim::VectorState& state, int controlBit, int targetBit) {
   assert(controlBit != targetBit);
-  std::complex<double>* ptrAmps = state.data();
+  std::complex<Real>* ptrAmps = state.data();
 
 #pragma omp parallel for if (state.getQubitSize() >= kMultiThreadThreshold)
   for (std::size_t pairNumber = 0; pairNumber < state.getSize() / 2;
@@ -91,7 +94,7 @@ void applyCnotGate(qsim::VectorState& state, int controlBit, int targetBit) {
         qsim::detail::getPairIndices(pairNumber, targetBit);
 
     if ((pairIndices.first & (std::size_t{1} << controlBit)) != 0) {
-      std::complex<double> temp = ptrAmps[pairIndices.second];
+      std::complex<Real> temp = ptrAmps[pairIndices.second];
       ptrAmps[pairIndices.second] = ptrAmps[pairIndices.first];
       ptrAmps[pairIndices.first] = temp;
     }
@@ -106,10 +109,10 @@ namespace detail {
  * @param 2x2 Matrix and amplitude pair to be calculated
  * @return  pair of new amplitudes
  */
-std::pair<std::complex<double>, std::complex<double>> calculateAmplitudes(
+std::pair<std::complex<Real>, std::complex<Real>> calculateAmplitudes(
     const Matrix2& matrix,
-    std::pair<std::complex<double>, std::complex<double>> pairAmpOld) {
-  std::pair<std::complex<double>, std::complex<double>> pairAmpNew;
+    std::pair<std::complex<Real>, std::complex<Real>> pairAmpOld) {
+  std::pair<std::complex<Real>, std::complex<Real>> pairAmpNew;
 
   pairAmpNew.first =
       matrix[0][0] * pairAmpOld.first + matrix[0][1] * pairAmpOld.second;

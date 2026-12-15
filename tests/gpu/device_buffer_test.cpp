@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "gtest/gtest.h"
+#include "qsim/precision.hpp"
 
 TEST(DeviceBuffer, ConstructsCorrectly) {
   const std::size_t numAmps = std::size_t{1} << 8;
@@ -13,17 +14,18 @@ TEST(DeviceBuffer, ConstructsCorrectly) {
   qsim::gpu::DeviceBuffer d_buffer(numAmps);
 
   EXPECT_EQ(d_buffer.getSize(), numAmps);
-  EXPECT_EQ(d_buffer.getSizeBytes(), numAmps * sizeof(std::complex<double>));
+  EXPECT_EQ(d_buffer.getSizeBytes(),
+            numAmps * sizeof(std::complex<qsim::Real>));
   EXPECT_NE(d_buffer.data(), nullptr);
 }
 
 TEST(DeviceBuffer, MoveOperation) {
   const std::size_t numAmps = std::size_t{1} << 8;
-  const std::size_t sizeBytes = numAmps * sizeof(std::complex<double>);
+  const std::size_t sizeBytes = numAmps * sizeof(std::complex<qsim::Real>);
 
   qsim::gpu::DeviceBuffer d_bufferOld(numAmps);
 
-  std::complex<double>* ptr = d_bufferOld.data();
+  std::complex<qsim::Real>* ptr = d_bufferOld.data();
 
   qsim::gpu::DeviceBuffer d_bufferNew = std::move(d_bufferOld);
 
@@ -44,7 +46,7 @@ TEST(DeviceBuffer, MoveAssignOperation) {
   qsim::gpu::DeviceBuffer d_bufferOld(numAmpsOld);
   qsim::gpu::DeviceBuffer d_bufferNew(numAmpsNew);
 
-  std::complex<double>* ptr = d_bufferOld.data();
+  std::complex<qsim::Real>* ptr = d_bufferOld.data();
   const std::size_t size = d_bufferOld.getSize();
   const std::size_t sizeBytes = d_bufferOld.getSizeBytes();
 

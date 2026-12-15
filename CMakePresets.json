@@ -10,11 +10,21 @@
             }
         },
         {
-            "name": "debug",
-            "displayName": "Debug",
+            "name": "debug-double",
+            "displayName": "Debug Double",
             "inherits": "base",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug"
+                "CMAKE_BUILD_TYPE": "Debug",
+                "QSIM_PRECISION": "double"
+            }
+        },
+        {
+            "name": "debug-float",
+            "displayName": "Debug Float",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "QSIM_PRECISION": "float"
             }
         },
         {
@@ -28,11 +38,21 @@
             }
         },
         {
-            "name": "release",
-            "displayName": "Release",
+            "name": "release-double",
+            "displayName": "Release Double",
             "inherits": "base",
             "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Release"
+                "CMAKE_BUILD_TYPE": "Release",
+                "QSIM_PRECISION": "double"
+            }
+        },
+        {
+            "name": "release-float",
+            "displayName": "Release Float",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "QSIM_PRECISION": "float"
             }
         },
         {
@@ -67,16 +87,24 @@
     ],
     "buildPresets": [
         {
-            "name": "debug",
-            "configurePreset": "debug"
+            "name": "debug-double",
+            "configurePreset": "debug-double"
+        },
+        {
+            "name": "debug-float",
+            "configurePreset": "debug-float"
         },
         {
             "name": "cuda",
             "configurePreset": "cuda"
         },
         {
-            "name": "release",
-            "configurePreset": "release"
+            "name": "release-double",
+            "configurePreset": "release-double"
+        },
+        {
+            "name": "release-float",
+            "configurePreset": "release-float"
         },
         {
             "name": "coverage",
@@ -93,8 +121,15 @@
     ],
     "testPresets": [
         {
-            "name": "debug",
-            "configurePreset": "debug",
+            "name": "debug-double",
+            "configurePreset": "debug-double",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "debug-float",
+            "configurePreset": "debug-float",
             "output": {
                 "outputOnFailure": true
             }

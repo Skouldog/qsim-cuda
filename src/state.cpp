@@ -6,6 +6,8 @@
 #include <limits>
 #include <random>
 
+#include "qsim/precision.hpp"
+
 namespace qsim {
 
 VectorState::VectorState(std::size_t sizeQubits)
@@ -23,9 +25,9 @@ double VectorState::getProbabilityOfIndex(std::size_t index) const {
 
 /**
  * @brief Returns Amplitude of specific index
- * @return complex <double>
+ * @return complex <Real>
  */
-std::complex<double> VectorState::getAmplitudeOfIndex(std::size_t index) const {
+std::complex<Real> VectorState::getAmplitudeOfIndex(std::size_t index) const {
   return amplitudes.at(index);
 }
 
@@ -34,7 +36,7 @@ std::complex<double> VectorState::getAmplitudeOfIndex(std::size_t index) const {
  * @param index, amp
  */
 void VectorState::setAmplitudeOfIndex(std::size_t index,
-                                      std::complex<double> amp) {
+                                      std::complex<Real> amp) {
   amplitudes.at(index) = amp;
 }
 
@@ -57,7 +59,7 @@ void VectorState::restoreNorm() {
   if (norm < 1e-15) return;  // Catch 0 Vektor
 
   for (auto& amp : amplitudes) {
-    amp = amp / norm;
+    amp = amp / static_cast<Real>(norm);
   }
 }
 

@@ -28,3 +28,6 @@ benchmarks/results/latest.json
 benchmarks/results/nvidia-smi.txt
 
 benchmarks/results/latest/
+
+benchmarks/results/probabilities-*.txt 
+benchmarks/results/*/probabilities-*-seed*.txt

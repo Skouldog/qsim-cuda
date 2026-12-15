@@ -1030,3 +1030,248 @@ We will also merge this branch into main, since having the option to select diff
 ### What's next
 
 In the next run we will briefly use Nsight Compute to analyze clock cycles in more depth and hopefully get more insights about run times. We will also look at the implementation of floats instead of doubles. The T4 has 64 FP32 units per SM compared to only two FP64 units per SM. Floats will also halve the data we need to move, hopefully helping where we are memory bound, but we have to evaluate if we lose precision and if our states are still correct.
+
+
+
+## 2026-12-10 - Float vs Double GPU
+
+TL;DR:
+We tested double and float as a way to store and manipulate our states, to see how this would impact performance and correctness.
+At 28 qubits (nsys), float makes the single-qubit kernel 2.14x and the CNOT kernel 2.03x faster. End-to-end, the random circuit gains 2.08x–2.15x and the GHZ state 1.97x–2.05x from 22 qubits up. Small states (10 qubits) gain almost nothing, because the per-gate overhead dominates there.
+
+Our memory copies are also about 2x faster (host-to-device 2.01x, device-to-host 2.05x at 28 qubits), since the state is half the size.
+
+The important part was correctness. We compared float against double over 10,000 random gates and recorded P(qubit = 1) after every gate. Across 10 seeds and all 10 target qubits, the maximum error per run ranged from 3.44e-5 to 3.93e-5, and it does not grow with the state size (10, 15 and 20 qubits). Even the worst case, 3.93e-5, is about 25x below the 95% margin of error for 1 million shots (±9.8e-4), so the rounding error stays inside the sampling noise.
+
+We merge this into main and make float the default precision; double stays available through the CMake option `QSIM_PRECISION=double`.
+
+### Hypothesis
+
+Single-qubit gate: We should see a 1.9x performance gain. Since we switched from doubles to floats we only have to carry half the bytes for each amplitude, which should help with queued-up memory loads.  
+Another improvement could be the use of the 64 FP32 units. Before, each SM only had 2 FP64 units, now we have 64 FP32 units to do arithmetic. This should provide a performance boost; we won't see a 32x increase though since we were mainly memory bound in the first place. This should close our gap to the CNOT gate performance though. I think there are some byte-independent factors such as index math, which won't profit and dilute our pure 2x gains. Realistically, the increase won't be 2x, but I can't name the cause yet, and the measurement will show us which parts don't scale with bytes.
+
+CNOT gate: Since we don't do arithmetic, the biggest gain here is that we only move half the bytes. I predict roughly a 1.8x increase in speed. The bus has to schedule and work through the queue of memory loads. Halving the bytes will halve that queue, which should nearly halve the kernel time.
+I think indexing will dilute the gain even more, since it makes up a proportionally bigger part than in the single-qubit gate.
+
+
+End-to-end speed: Here we should see a similar increase compared to the kernels. We halve the state, so the copying should be 2x as fast now. Our kernel times are roughly 1.9x, but I think due to overheads and operations which are independent of state size we will achieve 1.7x. 
+
+GHZ state: I expect an increase in performance, especially since the copying takes up most of the time with the GHZ state. This will be close to 1.8x; it won't be fully 2x since there are parts unrelated to the byte size, such as overheads and our CNOT gate, which I predict to be closer to 1.8x. 
+
+Random Circuit: I expect an increase of 1.7x. It will be slightly less than our GHZ since the GHZ gets dominated by the copying, which will be the closest to 2x out of all our functions. 
+
+
+
+Error: 
+The float variable gets roughly 7 significant digits and double has roughly 16. This will be fine for smaller circuits but will provide a challenge for big circuits.
+We need to check whether our rounding errors affect the probability of states significantly or if they are within the standard deviation.
+
+The GHZ state gives us P(qubit 0 = 1) = 0.5. Probability for qubit zero is 50%.
+
+Looking now at our standard error of a proportion: 
+
+SE = root((p(1-p))/N) 
+
+So for N = 1,000 
+root(0.25/1000) = 0.0158114
+
+For N = 1,000,000 -> 0.0005
+
+This means after 1000 tries the measured fraction of 1's typically lies in the interval [0.484, 0.516] and for N = 1,000,000 it's 0.5 ± 0.0005.
+
+The float holds 7 significant digits, so the worst-case scenario is up to 1e-7 every gate. 
+
+For 100 gates = 1e-5
+
+This is well within both SEs, even with N = 1,000,000.
+
+And for 10,000 gates = 1e-3
+This differs: for 1000 runs we will be within our standard error of a proportion, and we couldn't differentiate between error and chance.
+For 1 million runs this is different: our rounding error might sit outside the SE. Looking at it with a 95% CI (1.96 * 0.0005), we sit just outside of the border of being able to say whether it is an error or still chance. 
+
+So I predict for our smaller circuits we won't run into any issues, but for very deep circuits (10,000+) with many shots (1 million) the error could become detectable.
+
+Looking at realistic numbers: the current roadmap for IBM's quantum computer is to achieve [10,000 gates by 2027](https://www.ibm.com/roadmaps/quantum/2026/). This would just sit at our border case. More importantly, though, the current error rate per two-qubit gate in a real [quantum computer sits at 5e-4](https://www.quantum-expectations.com/records) (numbers from 11.12.2026), and even this is a record run. 
+This is far above our 1e-7.
+
+
+
+
+### Change
+
+With this iteration we compare the variable type of our state. We compare how fast our kernels work when using double or float as the variable to save our states.
+
+### Setup
+- Baseline: perf/float-precision @ d1fa10c5; new: perf/float-precision @ d1fa10c5, same Kaggle session, QSIM_PRECISION=double for the baseline and QSIM_PRECISION=float for the new run.
+- GPU and host: nvidia-smi.txt and results.json in the run folder
+- Method as in "GPU methodology"; deviations: we ran double, float and double again as control
+- Data: [benchmarks/results/2026-12-10-t4-float-vs-double/](../benchmarks/results/2026-12-10-t4-float-vs-double/)
+
+### Results
+
+#### Speed
+
+Looking at our control group we can see drift between our rounds again. 
+The GHZ state records drift of up to ±4%, while our random circuit has drift of ±2%.
+
+
+GHZ state:
+The results are very clear: we get performance increases for every function with every state except 10 qubits.
+Our 10-qubit state is the same speed within drift, and we don't see a performance increase.
+The performance increase starts with 14 qubits, where we see a 1.28x boost which ramps up and reaches 2.05x for 22 qubits. For our bigger states 24, 26 and 28 this settles down to a roughly 2x increase.
+
+The random circuit gains are more extreme. Again we see a smaller increase for small states: 10 qubits and 14 qubits only gain 1.03x (barely outside the drift) and 1.43x. 
+Here the ramp-up happens earlier, reaching 1.97x at 18 qubits already and peaking at 2.15x for 22 qubits. This is interesting since we reached a superlinear gain. We halved the byte count but were able to more than double our performance. 
+This superlinear performance drops, and we settle at 2.08x gains for 26 and 28 qubits.
+
+
+Nsys: Looking at our nsys files for our 28-qubit state we see a similar story:
+
+| kernel/function | old | new | increase |
+|---|---|---|---|
+| single qubit | 44.24 ms | 20.70 ms | 2.14x |
+| CNOT | 18.67 ms | 9.21 ms | 2.03x |
+| memcpy Host-to-Device | 947.27 ms | 470.35 ms | 2.01x |
+| memcpy Device-to-Host | 944.90 ms | 461.98 ms | 2.05x |
+
+The memcpys are closer to 2x since the superlinear gain is due to drift. Looking at the control group (H2D 938.64 ms → 2.00x, D2H 944.37 ms → 2.04x) we have numbers closer to 2x for our copying functions.
+
+Lastly, we achieve those new bandwidth numbers.
+
+| kernel/function | bytes old / new | old | new | theoretical |
+|---|---|---|---|---|
+| single qubit | 8.59 GB / 4.29 GB | 194.2 GB/s (61%) | 207.5 GB/s (65%) | 320 GB/s |
+| CNOT | 4.29 GB / 2.15 GB | 230.1 GB/s (72%) | 233.1 GB/s (73%) | 320 GB/s |
+| Host-to-Device | 4.29 GB / 2.15 GB | 4.53 GB/s (29%) | 4.57 GB/s (29%) | 15.75 GB/s |
+| Device-to-Host | 4.29 GB / 2.15 GB | 4.55 GB/s (29%) | 4.65 GB/s (30%) | 15.75 GB/s |
+
+#### Error
+
+The error benchmark was run on a different day.
+
+Setup
+- code: perf/float-precision @ 7625ba0, double and float builds in the same Kaggle session.
+- We run the error benchmark on our CPU and GPU backend, with float and double precision, 10'000 gates, Seed 42, with P(qubit 7 = 1), 10-qubit state, where double precision acts as a reference build.
+- Data: [benchmarks/results/2026-12-14-t4-float-error/](../benchmarks/results/2026-12-14-t4-float-error/)
+
+```
+CPU: Number of gates: 10000;Target Qubit: 7
+gates compared:        10000
+exactly equal:         23
+max |error|:           3.742e-05 (after 9800 gates)
+median |error|:        1.834e-05
+error after last gate: 3.494e-05
+float epsilon:         1.192e-07
+plot:                  benchmarks/results/2026-12-14-t4-float-error/error-float-vs-double-cpu.png
+```
+```
+GPU: Number of gates: 10000;Target Qubit: 7
+gates compared:        10000
+exactly equal:         23
+max |error|:           3.742e-05 (after 9798 gates)
+median |error|:        1.834e-05
+error after last gate: 3.494e-05
+float epsilon:         1.192e-07
+plot:                  benchmarks/results/2026-12-14-t4-float-error/error-float-vs-double-gpu.png
+```
+
+Both error benchmarks, on the CPU and the GPU, produce similar numbers; there is a tiny difference for the double runs on CPU and GPU (at most 1.33e-15). The float runs are byte-identical. We will disregard this since it might just be the way computations are handled on each device, and it's not detrimental to our analysis. 
+
+For our GPU run we have the biggest error at gate 9798, with an original probability of 0.52297877621155642 vs 0.5229413594761354 in float.
+
+
+
+
+
+
+
+### Interpretation
+
+
+#### Speed
+
+Looking back at our original hypothesis. 
+
+1. Our single-gate kernel will get a 1.9x increase: 
+Here the hypothesis got proven wrong: I anticipated a sublinear increase, and we achieved a 2.14x speed increase at 28 qubits. 
+This is interesting since we only halved the bytes, which can only account for a 2x increase; the rest of the performance increase might stem from the use of the 64 FP32 units. We got 32x more compute power; again, the gain is so minimal since we are still mainly memory bound. 
+
+2. The CNOT-gate kernel proves the memory bound, since we don't have heavy arithmetic, just a simple swap. I anticipated the pair indexing to dilute our gains; this wasn't the case, as we can see a 2x increase in performance within drift. This shows how our kernel scales with the bytes. It also proves once more that the limiting factor of our kernels is bandwidth and not compute. 
+
+3. Memcpy: 
+Here our hypothesis is correct: we see a linear relation with the byte size. 
+
+4. End-to-End: 
+We predicted that the memcpy would be 2x and our end-to-end gain would get diluted by weaker kernel gains. The opposite is true, where our end-to-end time got either 2x gains (GHZ state) or even superlinear (random circuit) gains for our sizes of 22 qubits and larger. 
+
+
+One result which we didn't anticipate was the minimal gains for smaller states. 10-qubit states are nearly identical in total time to our double precision, even though it's half the amount of bytes. 
+
+To interpret this, let's find a rough estimate of our per-gate cost, minus the run-overhead. 
+For this we take our random circuit run and subtract our GHZ run; this shows us the cost of our extra gates (those consist mostly of single-qubit gates, but for the explanation this will suffice).
+
+
+| qubits | precision | random (100 gates) | GHZ (n gates) | extra gates | per gate |
+|---:|---|---:|---:|---:|---:|
+| 10 | double | 457.02 µs | 207.61 µs | 90 | 2.77 µs |
+| 10 | float | 443.93 µs | 205.89 µs | 90 | 2.64 µs |
+| 14 | double | 802.35 µs | 364.69 µs | 86 | 5.09 µs |
+| 14 | float | 561.85 µs | 285.53 µs | 86 | 3.21 µs |
+
+
+We can see that for 10 qubits we save 0.13 µs per gate. This is minor in the end-to-end cost and shows that most of our time comes from overhead. This per-gate overhead does not change with different byte sizes. 
+This effect diminishes with bigger states but still gets diluted at 14 qubits and 18 qubits. 
+Once the per-gate overhead times get minimal compared to our gate times, we can see the gains approaching our linear trajectory.
+
+#### Error 
+
+We will look at the GPU run with the worst error; this gives us the original probability of 0.52297877621155642. 
+
+Calculating the SE with 1,000,000 shots gives us the value ±0.000499472. 
+Looking at this result with the 95% CI we get the value ±0.0009789645. 
+
+So we have [0.52199981, 0.52395774].
+
+Looking at our float probabilities, we have the probability 0.52294136. This is well within our interval. 
+
+
+We can see that the 95% half-width (1.96 · SE) is 9.8e-4 and our max error is 3.742e-5.
+This is way better than our calculated worst case from the hypothesis: 3.742e-5 instead of 1e-3, about 27 times smaller. 
+
+This is a good indicator that the error from rounding is well within the normal sampling noise. 
+
+To make sure this was not a fortunate run, we also ran an error sweep benchmark. The folders don't contain the raw data to avoid cluttering the GitHub. All the summaries can be found in their respective folders.
+
+Setup (sweeps)
+- CPU: laptop, Intel(R) Core(TM) Ultra 7 258V, CPU backend only
+- Seed sweep: perf/float-precision @ b490fc7, presets Debug and Debug Float
+- Size sweep: perf/float-precision @ d40f630, presets Release and Release Float; `qubits` was set by hand to 15, then 20 (the commit holds 20). The 10-qubit rows are the seed-sweep files for seeds 42–44.
+- Release and Debug produce byte-identical files (spot check: 20 qubits, seed 42, 500 gates)
+
+We ran across seeds. Seeds 42 to 51 on a 10-qubit state with every qubit as a target. 
+[10 qubit seed sweep](../benchmarks/results/2026-12-14-cpu-float-error-seeds/)
+
+We can see that across all 100 seed × qubit pairs, the max error ranged from 3.44e-5 to 3.93e-5. 
+This is within our 95% half-width and shows that different seeds don't have a major influence on our max error.
+Neither does the target qubit.
+
+
+And seeds 42 to 44 on a 10, 15 and 20 qubit state with 7 as a target qubit.
+[10, 15, 20 qubit size sweep](../benchmarks/results/2026-12-14-cpu-float-error-sizes/)
+
+This is to check whether big states behave differently. 
+
+| qubits | pairs | smallest max | median max | largest max |
+|---:|---:|---:|---:|---:|
+| 10 | 3 | 3.496e-05 | 3.579e-05 | 3.742e-05 |
+| 15 | 3 | 3.458e-05 | 3.562e-05 | 3.686e-05 |
+| 20 | 3 | 3.436e-05 | 3.557e-05 | 3.669e-05 |
+
+
+We can see that the median varies from 3.557e-05 to 3.579e-05; this is smaller than the seed spread and shows that the error does not grow with the state size.
+
+
+### Decision
+
+Seeing that the rounding errors are indistinguishable from noise and they provide us with a nearly 2x increase in performance, we will merge this branch into the main branch. We will use float as the new default to store our amplitudes, and keep double available through the CMake option `QSIM_PRECISION=double`.
+

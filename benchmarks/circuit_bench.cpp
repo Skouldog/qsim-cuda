@@ -1,7 +1,10 @@
 #include <benchmark/benchmark.h>
 
+#include <complex>
+
 #include "qsim/circuit.hpp"
 #include "qsim/gates.hpp"
+#include "qsim/precision.hpp"
 #include "qsim/state.hpp"
 
 static void BM_ghzState(benchmark::State& state) {
@@ -17,7 +20,9 @@ static void BM_ghzState(benchmark::State& state) {
     ghzCircuit.run(qState);
   }
   const size_t nAmps = size_t{1} << qubits;
-  state.SetBytesProcessed(state.iterations() * 16 * nAmps * (qubits + 1));
+  state.SetBytesProcessed(state.iterations() *
+                          sizeof(std::complex<qsim::Real>) * nAmps *
+                          (qubits + 1));
   state.SetComplexityN(qubits * nAmps);
   state.SetItemsProcessed(state.iterations() *
                           (nAmps + (qubits - 1) * nAmps / 2));

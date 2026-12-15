@@ -6,6 +6,7 @@
 
 #include "gtest/gtest.h"
 #include "qsim/gates.hpp"
+#include "qsim/precision.hpp"
 #include "test_util.hpp"
 
 TEST(VectorState, ConstructsWithCorrectDimensions) {
@@ -74,7 +75,7 @@ TEST(VectorState, SameSeedProducesSameSample) {
   qsim::VectorState state1(8);
   qsim::VectorState state2(8);
 
-  double amp = 1.0 / 16.0;
+  qsim::Real amp = 1.0 / 16.0;
 
   for (std::size_t i = 0; i < state1.getSize(); i++) {
     state1.setAmplitudeOfIndex(i, {amp, 0});
