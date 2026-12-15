@@ -1,10 +1,11 @@
-# qsim-cuda: A GPU-accelerated quantum state-vector simulator — GPU baseline stage
+# qsim-cuda: A GPU-accelerated quantum state-vector simulator — GPU 2nd Iteration
 
 [![CI](https://github.com/Skouldog/qsim-cuda/actions/workflows/ci.yml/badge.svg)](https://github.com/Skouldog/qsim-cuda/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/github/Skouldog/qsim-cuda/graph/badge.svg?token=U1JBSK90C2)](https://codecov.io/github/Skouldog/qsim-cuda)
 
 
-The goal is to build a quantum state-vector simulator and optimize speed by using the CUDA API. The current version is a naive GPU implementation (CUDA). We reach around 63-71% peak bandwidth for our single-qubit-gate and CNOT-gate kernels (320 GB/s).
+The goal is to build a quantum state-vector simulator and optimize speed by using the CUDA API. The current version is a GPU implementation (CUDA) where we tuned the block size and float is the default. We reach around 64.8% and 72.9% peak bandwidth for our single-qubit-gate and CNOT-gate kernels compared to the theoretical ceiling (320 GB/s).
+And we reach around 82.7% and 93% for our single-qubit-gate and CNOT-gate kernels compared to our measured ceiling (250.75 GB/s), a simple in-place multiplication.
 
 
 ---
@@ -14,6 +15,8 @@ The goal is to build a quantum state-vector simulator and optimize speed by usin
 Currently, we can create vector states and use basic single-qubit gates, CNOT gate and Circuits (consisting of said gates), to manipulate the states. We can sample measurement outcomes. 
 This vector simulation is run on an NVIDIA T4 and cross-checked against the Qiskit library to ensure correctness. 
 The next step is optimizing our GPU implementation to increase operation speed.
+We have already optimized for block size and tested speed and correctness with float and double.
+Next optimizations are checking whether pinning our state will increase copying speed, and a simple gate-fusion to combine matrices.
 
 
 ---
@@ -21,9 +24,53 @@ The next step is optimizing our GPU implementation to increase operation speed.
 
 ## Benchmarks
 
+### [v0.4.0](https://github.com/Skouldog/qsim-cuda/tree/v0.4.0): CUDA-2nd iteration (current)
+
+Measured on Kaggle on an NVIDIA Tesla T4 (GPU), 4 x 2000MHz (CPU), Release build.
+
+All numbers can be found in [the benchmark log](docs/benchmark_log.md#2026-12-15---gpu-roofline).
+
+**Memory bandwidth at 28 qubits (measured with nsys):**
+
+| operation                 | bandwidth   | peak (roofline)          | % of peak | peak (theoretical)        | % of peak |
+| ------------------------- | ----------- | ------------------------ | --------- | ------------------------- | --------- |
+| Roofline (in-place scale) | 250.75 GB/s | 250.75 GB/s (GPU memory) | 100%      | 320 GB/s (GPU memory)     | 78.4%     |
+| Single-qubit gate kernel  | 207.49 GB/s | 250.75 GB/s (GPU memory) | 82.7%     | 320 GB/s (GPU memory)     | 64.8%     |
+| CNOT gate kernel          | 233.14 GB/s | 250.75 GB/s (GPU memory) | 93%       | 320 GB/s (GPU memory)     | 72.9%     |
+| Copy host → device        | 4.45 GB/s   | –                        | –         | 15.75 GB/s (PCIe 3.0 x16) | 28%       |
 
 
-### [v0.3.0](https://github.com/Skouldog/qsim-cuda/tree/v0.3.0): CUDA-naive (current)
+
+**End-to-end times for a circuit with 100 random gates (h,z,x,t,rz,cnot,s):**
+
+| qubits | v0.3.0 (GPU) | v0.4.0 (GPU) | speedup |
+| ------ | ------------ | ------------ | ------- |
+| 10     | 634.62 µs    | 424.19 µs    | 1.50x   |
+| 14     | 787.28 µs    | 551.47 µs    | 1.43x   |
+| 18     | 5.69 ms      | 2.98 ms      | 1.91x   |
+| 22     | 90.24 ms     | 43.16 ms     | 2.09x   |
+| 24     | 363.53 ms    | 177.16 ms    | 2.05x   |
+| 26     | 1.45 s       | 712.48 ms    | 2.03x   |
+| 28     | 5.91 s       | 2.96 s       | 2.00x   |
+
+
+**End-to-end times for a GHZ state (1 H + n−1 CNOTs):**
+
+| qubits | v0.3.0 (GPU) | v0.4.0 (GPU) | speedup |
+| ------ | ------------ | ------------ | ------- |
+| 10     | 199.43 µs    | 196.36 µs    | 1.02x   |
+| 14     | 344.06 µs    | 272.95 µs    | 1.26x   |
+| 18     | 1.94 ms      | 1.20 ms      | 1.63x   |
+| 22     | 35.28 ms     | 18.04 ms     | 1.96x   |
+| 24     | 147.37 ms    | 74.51 ms     | 1.98x   |
+| 26     | 587.11 ms    | 303.43 ms    | 1.93x   |
+| 28     | 2.46 s       | 1.22 s       | 2.02x   |
+
+*v0.3.0: double precision, block size 256, 5 repetitions (2026-12-05). v0.4.0: float, block size 64, median of 20 repetitions (2026-12-15). The two runs are from different Kaggle sessions; the same-session comparison for each change is in the benchmark log.*
+
+
+
+### [v0.3.0](https://github.com/Skouldog/qsim-cuda/tree/v0.3.0): CUDA-naive
 
 Measured on Kaggle on an NVIDIA Tesla T4 (GPU), 4 x 2000MHz (CPU), Release build.
 
