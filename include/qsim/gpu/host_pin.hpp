@@ -9,7 +9,7 @@ namespace qsim {
 namespace gpu {
 class HostPin {
  public:
-  explicit HostPin(std::complex<Real>* ptrMem, std::size_t numAmps);
+  explicit HostPin(std::complex<Real>* hostAmps, std::size_t numAmps);
 
   ~HostPin();
 
@@ -22,7 +22,7 @@ class HostPin {
   HostPin& operator=(HostPin&& other) = delete;
 
  private:
-  std::complex<Real>* ptrMem_;
+  std::complex<Real>* hostAmps_;
 };
 }  // namespace gpu
 }  // namespace qsim
