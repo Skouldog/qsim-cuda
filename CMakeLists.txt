@@ -94,7 +94,7 @@ endif()
 if(QSIM_USE_CUDA)
    enable_language(CUDA)
    target_compile_definitions(qsim_core PUBLIC QSIM_USE_CUDA)
-   target_sources(qsim_core PRIVATE src/gpu/gates.cu src/gpu/device_buffer.cu)
+   target_sources(qsim_core PRIVATE src/gpu/gates.cu src/gpu/device_buffer.cu src/gpu/host_pin.cu)
    target_compile_definitions(qsim_core PRIVATE QSIM_GPU_BLOCK_SIZE=${QSIM_GPU_BLOCK_SIZE})
 
 
