@@ -1355,3 +1355,38 @@ Our CNOT gate reaches 93% of our measured ceiling while our single-qubit gate re
 
 We will merge this branch since we did not change core code and simply added an extra benchmark.
 From now on we will also report against both bandwidth ceilings.
+
+
+## 2026-12-28 - Pinned Memory
+
+### TL;DR
+
+One or two sentences: what changed and what came out, including the verdict.
+
+### Hypothesis
+
+Originally, we had the host memory pinned without reason, which is why it got dropped initially. We didn't have any justification for it. Now we will judge whether we should pin it or not.
+At the moment, the host copies the state from pageable memory to pinned memory and only then to GPU memory.
+If we pin the memory directly, we can copy directly from our pinned memory. This means we save ourselves one copying operation, namely the copying from pageable memory to pinned memory.
+It's hard to estimate how much time this saves, as the copying happens within the CPU, which has different speeds than our Host-to-Device copying.
+Kaggle machines typically run DDR4-2400 to DDR4-2933 RAM, which gives us peak transfer rates of 19.2 GB/s to 23.4 GB/s.
+Since we read and write, we will not hit those one-way peaks and will be closer to roughly 10 GB/s. Seeing that our PCIe 3.0 x16 slot has a transfer rate of 15.75 GB/s, I predict that the pinned memory should more than halve our time needed for loading the state into DRAM.
+One more thing which will probably diminish those time savings is the pinning itself.
+The CPU has to pin 2 GiB of RAM for our 28-qubit state. I think this overhead will be noticeable for smaller states but will diminish for our bigger states (20+ qubits). Even though the pinning scales with memory, as we need to pin more pages, the kernel overhead will start to dominate.
+Once the memory is pinned, we should see an increase in bandwidth, as the GPU is able to copy directly.
+I don't think this will be our 15.75 GB/s. I think we will again see corruption protection and protocol overhead. This is different from NVIDIA's ECC, but I estimate it to be similarly around 20% of our max bandwidth, leaving us with 12.6 GB/s.
+
+
+Our GHZ state should see a nice increase in performance, since it's massively dominated by the memory transfer cost. I think we will see slight performance drops for very small states. We already saw that changing their precision was heavily dominated by overhead, so I expect the same for pinning the memory. For bigger states, namely 28 qubits, I anticipate a 1.9x increase. Bigger states don't get diluted by overheads as much, but rather by the kernel execution.
+
+Random circuit: For smaller states, I expect the performance to worsen, as the pinning overhead will outweigh the gain from our small memory transfer. For the bigger states, I predict we get a 1.24x performance increase. Here the longer kernel times dilute the gains again.
+
+In our float run, we measured about 4.65 GB/s for our memory transfer; that's roughly 0.46 s per direction for a 28-qubit state (2.15 GB).
+If we reach 12.6 GB/s with pinned memory, one direction takes about 0.17 s, which is 2.7x faster. Over both directions, we save about 0.58 s.
+This should provide us with:
+
+- Random circuit (100 gates): 2.96 s -> 2.38 s, a 1.24x performance increase.
+- GHZ state: 1.22 s -> 0.64 s, a 1.9x performance increase.
+
+This does not include the cost of pinning itself, so these numbers are an upper limit.
+For the pinning itself, I don't have an estimate, since it's my first time working with pinned memory. Intuitively, I would say the cost will show for smaller states, since it induces overhead. For bigger states, this overhead will increase because we have more memory to pin, but I think the percentage of time spent on pinning will go near zero.
