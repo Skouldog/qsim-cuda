@@ -62,13 +62,13 @@ if(QSIM_BENCHMARK)
       COMMAND nsys profile --force-overwrite=true --output=nsys-ghz28
               $<TARGET_FILE:qsim_bench>
               "--benchmark_filter=ghzStateGpu/qubits:28/"
-              --benchmark_min_time=1x
+              --benchmark_min_time=10x
       COMMAND nsys stats --force-export=true nsys-ghz28.nsys-rep
               > ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/results/nsys-ghz28-stats.txt
       COMMAND nsys profile --force-overwrite=true --output=nsys-rnd28
               $<TARGET_FILE:qsim_bench>
               "--benchmark_filter=rndCircuitGpu/.*qubits:28/"
-              --benchmark_min_time=1x
+              --benchmark_min_time=10x
       COMMAND nsys stats --force-export=true nsys-rnd28.nsys-rep
               > ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/results/nsys-rnd28-stats.txt
       WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
