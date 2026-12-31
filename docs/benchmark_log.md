@@ -1390,3 +1390,121 @@ This should provide us with:
 
 This does not include the cost of pinning itself, so these numbers are an upper limit.
 For the pinning itself, I don't have an estimate, since it's my first time working with pinned memory. Intuitively, I would say the cost will show for smaller states, since it induces overhead. For bigger states, this overhead will increase because we have more memory to pin, but I think the percentage of time spent on pinning will go near zero.
+
+### Change
+
+We will check how pinning our state in host memory will affect our copying times.
+
+### Setup
+- Baseline: main @ cd0932f; new: perf/pinned-memory @ aaf78b2, same Kaggle session, we run the benchmark once with pinned memory and once without
+- GPU and host: nvidia-smi.txt and results.json in the run folder
+- Method as in "GPU methodology"; deviations: we ran the pinned benchmark three times (this was a misclick in the Kaggle queue, but it will be good to see the deviation between runs; we will still use the first run for our results). After the pinned runs, we ran main @ cd0932f again as a control. Its GHZ and random circuit medians are within about 3% of the baseline, so the machine did not drift noticeably during the session.
+- Data: benchmarks/results/2026-12-29-t4-pinned-memory/ (run 1), 2026-12-29-t4-pinned-memory-2/ (run 2), 2026-12-29-t4-pinned-memory-3/ (run 3), 2026-12-29-t4-pinned-memory-control/ (control)
+
+### Results
+
+Transfer function: This benchmark just copies the state from host to device and back without running any other code. The pinning is included in our pinned run.
+
+| qubits | time old | time new | speedup |
+| ---: | ---: | ---: | ---: |
+| 10 | 184.00 µs | 590.38 µs | 0.31x |
+| 14 | 262.54 µs | 627.82 µs | 0.42x |
+| 18 | 1.23 ms | 1.25 ms | 0.99x |
+| 22 | 14.39 ms | 11.96 ms | 1.20x |
+| 24 | 60.33 ms | 47.26 ms | 1.28x |
+| 26 | 244.16 ms | 153.70 ms | 1.59x |
+| 28 | 952.89 ms | 545.92 ms | 1.75x |
+
+We can see that for smaller states we take considerably longer (3.21x at 10 qubits, 2.39x at 14 qubits). The crossover point is at roughly 18 qubits. For every state after 18 qubits, we see faster copying times.
+We can see that our GB/s peaks at 28 qubits with 7.87, compared to the original at 28 qubits with 4.51.
+
+Our other runs share similar results, 7.73 and 7.85 GB/s, giving us a drift of up to −1.73%.
+
+The state quadruples in size for every two qubits. The memory transfer function increases in time as follows:
+
+| step | unpinned | pinned |
+| --- | ---: | ---: |
+| 22 → 24 | 4.19x | 3.95x |
+| 24 → 26 | 4.05x | 3.25x |
+| 26 → 28 | 3.90x | 3.55x |
+
+Using nsys, we can derive this rough estimation of the pinning time at 28 qubits. (For the real nsys analysis, the register was the first call to CUDA, so its numbers got inflated by the CUDA start-up.)
+
+| | ms |
+| --- | ---: |
+| BM_transferPinnedGpu median | 545.92 |
+| − H2D copy (nsys) | 181.05 |
+| − D2H copy (nsys) | 169.86 |
+| = pin + unpin (incl. ~1.82 ms malloc/free) | 195.01 |
+
+So the overhead for pinning is roughly 195 ms at 28 qubits.
+
+We can cross-check this number.
+First, we look at the register time from nsys (pinned, rnd28), which included the CUDA start-up.
+
+| | ms | from |
+| --- | ---: | --- |
+| register, incl. start-up | 345.60 | pinned run |
+| unregister | 42.58 | pinned run |
+| malloc, no start-up | 0.34 | pinned run |
+| malloc, incl. start-up | 195.72 | baseline run |
+
+With those numbers we can see:
+
+```text
+start-up = 195.72 − 0.34 = 195.38 ms
+register alone = 345.60 − 195.38 = 150.22 ms
+pin + unpin = 150.22 + 42.58 = 192.80 ms
+```
+
+This is close to our earlier calculation of 195.01 ms.
+
+Looking at our other runs, we see:
+
+| run | benchmark median (ms) | − H2D copy (ms) | − D2H copy (ms) | = pin + unpin (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 545.92 | 181.05 | 169.86 | 195.01 |
+| 2 | 547.17 | 190.85 | 179.19 | 177.14 |
+| 3 | 555.56 | 178.39 | 167.07 | 210.10 |
+
+| run | pin + unpin (ms) | vs run 1 |
+| --- | ---: | ---: |
+| 1 | 195.01 | – |
+| 2 | 177.14 | −17.88 (−9.2%) |
+| 3 | 210.10 | +15.09 (+7.7%) |
+
+The two methods differ by 2.21 ms, while the drift is up to 17.88 ms.
+
+#### BM_ghzStateGpu
+
+| qubits | old | new | speedup | verdict |
+| ---: | ---: | ---: | ---: | ---: |
+| 10 | 217.68 µs | 648.75 µs | 0.34x | slower |
+| 14 | 302.31 µs | 709.22 µs | 0.43x | slower |
+| 18 | 1.31 ms | 1.36 ms | 0.96x | slower |
+| 22 | 18.08 ms | 16.23 ms | 1.11x | faster |
+| 24 | 76.74 ms | 63.36 ms | 1.21x | faster |
+| 26 | 311.60 ms | 230.03 ms | 1.35x | faster |
+| 28 | 1.27 s | 842.60 ms | 1.50x | faster |
+
+The GHZ state is slower for smaller states: at 10 qubits we see a 0.34x speedup compared to before. We see the crossover between 18 and 22 qubits, with a 0.96x speedup at 18 qubits. This climbs up to a 1.5x speedup at 28 qubits.
+
+#### BM_rndCircuitGpu
+
+| numGates | seed | qubits | old | new | speedup | verdict |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 42 | 10 | 482.99 µs | 870.73 µs | 0.55x | slower |
+| 100 | 42 | 14 | 573.66 µs | 899.98 µs | 0.64x | slower |
+| 100 | 42 | 18 | 3.05 ms | 3.20 ms | 0.95x | slower |
+| 100 | 42 | 22 | 43.92 ms | 42.78 ms | 1.03x | faster |
+| 100 | 42 | 24 | 185.01 ms | 168.41 ms | 1.10x | faster |
+| 100 | 42 | 26 | 745.46 ms | 661.15 ms | 1.13x | faster |
+| 100 | 42 | 28 | 3.09 s | 2.60 s | 1.19x | faster |
+
+Random circuit: Here the variation is less extreme in both directions. At 10 qubits we see a 0.55x speedup, with a crossover again between 18 and 22 qubits. The speedup climbs to 1.19x at 28 qubits.
+
+### Interpretation
+Was the hypothesis right? Why or why not?
+
+### Decision
+Keep or revert, and what gets merged.
