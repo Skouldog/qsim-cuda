@@ -5,10 +5,13 @@
 
 
 This is a quantum state-vector simulator written in C++ and CUDA, measured on Kaggle's NVIDIA T4 GPU.
+It calculates what a quantum computer would do on ordinary hardware by storing the quantum state as a vector. Each additional qubit doubles the memory needed, so 28 qubits already need 268 million amplitudes (2 GiB). Applying a gate means a small calculation on pairs of amplitudes, which are all independent of each other, so a GPU can process many of them at once.
+
+
 
 - Gate kernels at 83–93% of the measured memory-bandwidth ceiling.
 - 28 qubits (2 GiB state), 100 gates in 2.96 s on a T4.
-- 28x over the 4-thread CPU version in v0.3.0, then a further 2x in v0.4.0.
+- 28x over the 4-thread Kaggle CPU version in v0.3.0, then a further 2x in v0.4.0 by switching from double to float (probability error at most 3.7e-05 over 10,000 gates on 10 qubits).
 - Each GPU optimization documented as hypothesis, results, interpretation and decision in the [benchmark log](docs/benchmark_log.md).
 
 ![Run time of the 100-gate random circuit against qubit count for the CPU version, GPU v0.3.0 and GPU v0.4.0](docs/img/rnd_circuit_versions.png)
@@ -21,12 +24,12 @@ This is a quantum state-vector simulator written in C++ and CUDA, measured on Ka
 - **Gates:** H, X, S, Z, T, Rz and CNOT
 - **Circuits:** build a list of gates, run it on a state and sample measurement outcomes
 - **Backends:** CPU with OpenMP, GPU with CUDA
-- **Correctness:** Qiskit cross-check, tests in CI
+- **Correctness:**  Qiskit cross-check, CPU tests in CI, GPU tests run on a T4 (CI only compiles the CUDA code)
 
 ## Roadmap
 
-- **Pinned host memory:** improves copying device-to-host and host-to-device
 - **Gate fusion:** reduces the number of traversals of our state vector by fusing matrix operations
+- **Multi GPU:** use two T4 GPUs to store and calculate bigger states.
 
 ## Usage 
 
@@ -41,7 +44,7 @@ circuit.addCnot(0, 1);
 
 circuit.runGpu(state); // uses GPU backend, needs cuda preset
 
-std::size_t outcome = state.sample();
+std::size_t outcome = state.sample(); // 0 or 3, each with 50% probability (Bell state)
 ```
 
 
@@ -52,7 +55,7 @@ In order to use the CPU backend use `circuit.run(state)`.
 
 ## Benchmarks
 
-### [v0.4.0](https://github.com/Skouldog/qsim-cuda/tree/v0.4.0): tuned block size, single precision (current)
+### [v0.4.0](https://github.com/Skouldog/qsim-cuda/tree/v0.4.0): tuned block size, single precision (latest release)
 
 Measured on Kaggle on an NVIDIA Tesla T4 (GPU), 4 x 2000MHz (CPU), Release build.
 
@@ -94,6 +97,48 @@ Copying the state from host to device reaches 4.45 GB/s, which is 28% of the PCI
 | 28     | 2.46 s       | 1.22 s       | 2.02x   |
 
 *v0.3.0: double precision, block size 256, 5 repetitions (2026-12-05). v0.4.0: float, block size 64, median of 20 repetitions (2026-12-15). The two runs are from different Kaggle sessions; the same-session comparison for each change is in the benchmark log.*
+
+
+<details>
+<summary>Unreleased, pinned host memory: 1.5x on the GHZ state and 1.19x on the random circuit at 28 qubits</summary>
+
+### Unreleased: pinned host memory (on main)
+
+Measured on Kaggle on an NVIDIA Tesla T4 (GPU), Release build, single precision, median of 20 repetitions.
+
+All numbers can be found in [the benchmark log](docs/benchmark_log.md#2026-12-28---pinned-memory).
+
+Pinning raises the copy speed between host and device at 28 qubits from 4.51 GB/s to 7.87 GB/s including the pinning itself (raw copy: about 12.24 GB/s). The gate kernels did not change.
+
+**End-to-end times for a circuit with 100 random gates (h,z,x,t,rz,cnot,s):**
+
+| qubits | unpinned  | pinned    | speedup |
+| ------ | --------- | --------- | ------- |
+| 10     | 482.99 µs | 870.73 µs | 0.55x   |
+| 14     | 573.66 µs | 899.98 µs | 0.64x   |
+| 18     | 3.05 ms   | 3.20 ms   | 0.95x   |
+| 22     | 43.92 ms  | 42.78 ms  | 1.03x   |
+| 24     | 185.01 ms | 168.41 ms | 1.10x   |
+| 26     | 745.46 ms | 661.15 ms | 1.13x   |
+| 28     | 3.09 s    | 2.60 s    | 1.19x   |
+
+**End-to-end times for a GHZ state (1 H + n−1 CNOTs):**
+
+| qubits | unpinned  | pinned    | speedup |
+| ------ | --------- | --------- | ------- |
+| 10     | 217.68 µs | 648.75 µs | 0.34x   |
+| 14     | 302.31 µs | 709.22 µs | 0.43x   |
+| 18     | 1.31 ms   | 1.36 ms   | 0.96x   |
+| 22     | 18.08 ms  | 16.23 ms  | 1.11x   |
+| 24     | 76.74 ms  | 63.36 ms  | 1.21x   |
+| 26     | 311.60 ms | 230.03 ms | 1.35x   |
+| 28     | 1.27 s    | 842.60 ms | 1.50x   |
+
+Pinning pays off at 22 qubits and above; for smaller states its overhead is larger than the gain. Including the pinning, copying reaches 50% of the PCIe 3.0 x16 peak (15.75 GB/s), the raw copy alone 78%.
+
+*Both runs are from the same Kaggle session (2026-12-29), so the unpinned times differ slightly from the v0.4.0 table.*
+
+</details>
 
 
 <details>
@@ -249,7 +294,7 @@ ctest --preset cuda
 
 ### Run GPU benchmarks
 
-Builds `qsim_bench` with the GPU benchmarks and runs the CPU vs GPU comparison, writing `benchmarks/results/latest.json`.
+Builds `qsim_bench` and runs only the GPU benchmarks, writing `benchmarks/results/latest.json`.
 This is the same file `bench` writes, so it overwrites those results.
 
 ```bash
