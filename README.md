@@ -267,6 +267,19 @@ cmake --preset release-float
 cmake --build --preset release-float
 ```
 
+
+Run the demo, which prepares a 3-qubit GHZ state and samples it 10,000 times:
+
+```bash
+./build/release-float/qsim_cli
+```
+
+```
+GHZ state on 3 qubits, 10000 samples
+000: 5023
+111: 4977
+```
+
 ### Run benchmarks
 
 Builds `qsim_bench` and runs it, writing `benchmarks/results/latest.json`.
