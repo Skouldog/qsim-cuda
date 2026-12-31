@@ -8,6 +8,7 @@
 #ifdef QSIM_USE_CUDA
 #include "qsim/gpu/device_buffer.hpp"
 #include "qsim/gpu/gates.hpp"
+#include "qsim/gpu/host_pin.hpp"
 #endif
 
 namespace qsim {
@@ -28,6 +29,8 @@ void Circuit::run(qsim::VectorState& state) {
 
 #ifdef QSIM_USE_CUDA
 void Circuit::runGpu(qsim::VectorState& state) {
+  // Pins host memory for transfers. released at end of scope
+  qsim::gpu::HostPin pinGuard(state.data(), state.getSize());
   qsim::gpu::DeviceBuffer d_buffer = qsim::gpu::upload(state);
   for (const std::unique_ptr<Operation>& ptrOp : circuitList) {
     ptrOp->applyGpu(d_buffer);

@@ -62,13 +62,13 @@ if(QSIM_BENCHMARK)
       COMMAND nsys profile --force-overwrite=true --output=nsys-ghz28
               $<TARGET_FILE:qsim_bench>
               "--benchmark_filter=ghzStateGpu/qubits:28/"
-              --benchmark_min_time=1x
+              --benchmark_min_time=10x
       COMMAND nsys stats --force-export=true nsys-ghz28.nsys-rep
               > ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/results/nsys-ghz28-stats.txt
       COMMAND nsys profile --force-overwrite=true --output=nsys-rnd28
               $<TARGET_FILE:qsim_bench>
               "--benchmark_filter=rndCircuitGpu/.*qubits:28/"
-              --benchmark_min_time=1x
+              --benchmark_min_time=10x
       COMMAND nsys stats --force-export=true nsys-rnd28.nsys-rep
               > ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/results/nsys-rnd28-stats.txt
       WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
@@ -94,7 +94,7 @@ endif()
 if(QSIM_USE_CUDA)
    enable_language(CUDA)
    target_compile_definitions(qsim_core PUBLIC QSIM_USE_CUDA)
-   target_sources(qsim_core PRIVATE src/gpu/gates.cu src/gpu/device_buffer.cu)
+   target_sources(qsim_core PRIVATE src/gpu/gates.cu src/gpu/device_buffer.cu src/gpu/host_pin.cu)
    target_compile_definitions(qsim_core PRIVATE QSIM_GPU_BLOCK_SIZE=${QSIM_GPU_BLOCK_SIZE})
 
 
@@ -159,7 +159,7 @@ target_compile_options(qsim_error_bench PRIVATE -Wall -Wextra)
 if(QSIM_BENCHMARK)
   add_executable(qsim_bench benchmarks/gate_bench.cpp benchmarks/circuit_bench.cpp benchmarks/roofline_bench.cpp)
   if(QSIM_USE_CUDA)
-    target_sources(qsim_bench PRIVATE benchmarks/gpu/circuit_bench.cpp benchmarks/gpu/roofline_bench.cu)
+    target_sources(qsim_bench PRIVATE benchmarks/gpu/circuit_bench.cpp benchmarks/gpu/roofline_bench.cu benchmarks/gpu/transfer_bench.cpp)
 
     target_include_directories(qsim_bench PRIVATE src/gpu/)
 
