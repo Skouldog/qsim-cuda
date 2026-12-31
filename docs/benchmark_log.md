@@ -68,6 +68,14 @@ This log will document every benchmark run. It acts as a basis for further optim
   - [Interpretation](#interpretation-2)
   - [Limitations](#limitations-1)
   - [Decision](#decision-2)
+- [2026-12-28 - Pinned Memory](#2026-12-28---pinned-memory)
+  - [TL;DR](#tldr-3)
+  - [Hypothesis](#hypothesis-3)
+  - [Change](#change-3)
+  - [Setup](#setup-5)
+  - [Results](#results-4)
+  - [Interpretation](#interpretation-3)
+  - [Decision](#decision-3)
 
 
 ## Setup 
@@ -1361,7 +1369,11 @@ From now on we will also report against both bandwidth ceilings.
 
 ### TL;DR
 
-One or two sentences: what changed and what came out, including the verdict.
+We pinned the memory in host RAM and measured the difference in copying our states compared to non-pinned memory.
+We saw a 0.55x speedup for 10 qubits and a 1.19x speedup for 28 qubits for our random circuit.
+The GHZ state got a 0.34x speedup for 10 qubits and a 1.50x speedup for 28 qubits.
+We also increased the memory bandwidth from 4.51 GB/s to 7.87 GB/s including pinning at 28 qubits, with raw copying at 12.24 GB/s.
+This branch gets merged as it provides a substantial boost in performance and memory copying while only suffering a performance drop for small states. Since small states run in such short times anyway, it is negligible for the user.
 
 ### Hypothesis
 
@@ -1375,7 +1387,6 @@ One more thing which will probably diminish those time savings is the pinning it
 The CPU has to pin 2 GiB of RAM for our 28-qubit state. I think this overhead will be noticeable for smaller states but will diminish for our bigger states (20+ qubits). Even though the pinning scales with memory, as we need to pin more pages, the kernel overhead will start to dominate.
 Once the memory is pinned, we should see an increase in bandwidth, as the GPU is able to copy directly.
 I don't think this will be our 15.75 GB/s. I think we will again see corruption protection and protocol overhead. This is different from NVIDIA's ECC, but I estimate it to be similarly around 20% of our max bandwidth, leaving us with 12.6 GB/s.
-
 
 Our GHZ state should see a nice increase in performance, since it's massively dominated by the memory transfer cost. I think we will see slight performance drops for very small states. We already saw that changing their precision was heavily dominated by overhead, so I expect the same for pinning the memory. For bigger states, namely 28 qubits, I anticipate a 1.9x increase. Bigger states don't get diluted by overheads as much, but rather by the kernel execution.
 
@@ -1504,7 +1515,41 @@ The GHZ state is slower for smaller states: at 10 qubits we see a 0.34x speedup 
 Random circuit: Here the variation is less extreme in both directions. At 10 qubits we see a 0.55x speedup, with a crossover again between 18 and 22 qubits. The speedup climbs to 1.19x at 28 qubits.
 
 ### Interpretation
-Was the hypothesis right? Why or why not?
+
+Looking back at our hypothesis:
+
+1. Our copying rate should be around 12.6 GB/s.
+
+At first it looks like we overestimated this number by a good margin: we only saw a memory transfer of 7.87 GB/s at 28 qubits. This number does include our pinning as well, though, which we estimate at roughly 195 ms.
+
+Looking at our total time: roughly 546 ms − 195 ms (pinning) = 351 ms of raw copying time.
+
+That gives us a raw copying speed of 12.24 GB/s, which is an actual match for the predicted rate.
+
+One part of the hypothesis that was wrong is the distribution of time spent. We predicted that the share of pinning time would go near zero for bigger states. While it is true that we see an increase in bandwidth with bigger states, this bandwidth climbs nowhere near our raw copying speed. At 28 qubits, pinning still takes up 36% of our total memory transfer time.
+Pinning is only a fixed cost for small states. For bigger states it grows with the number of pages, just like the copying grows with the number of bytes, so its share shrinks but should not go to zero.
+
+The pinning requires more time as we need to pin more memory, but the more we have to transfer, the stronger we can see the gains of the pinned memory.
+
+2. The GHZ state gets a 1.9x increase at 28 qubits while smaller states see a performance drop.
+
+As anticipated, the smaller states did see a performance drop, mainly due to the pinning overhead. It seems to be a fixed cost there, adding roughly 0.4 ms at both 10 and 14 qubits.
+Our anticipated 1.9x increase is also wrong, since we derived it from the ideal scenario of having 12.6 GB/s memory-transfer bandwidth without any pinning cost.
+
+Our total GHZ time is 842.60 ms. Without the kernel runtime, it's 530.22 ms. This gives us 8.10 GB/s bandwidth, which is close to our measured 7.87 GB/s from the pure memory transfer benchmark.
+
+Here the wrong hypothesis stems from leaving out the pinning cost.
+If we subtract the 195 ms of pinning, the GHZ state takes 0.65 s and the random circuit 2.40 s. We predicted 0.64 s and 2.38 s, so the pinning explains almost the whole difference.
+
+We see the same trend in the random circuit. We used the 12.6 GB/s as a base and estimated a 1.24x increase.
+We see a 1.19x increase, which again lines up with the memory transfer function.
+The reason why the increase is smaller than for GHZ, and why it's closer to our estimate, is that here the memory transfer makes up a smaller part of the total function. The kernels take longer, reducing the impact of the memory transfer and the missing pinning cost (23% of the GHZ time vs 7.5% of the random circuit time).
 
 ### Decision
-Keep or revert, and what gets merged.
+
+| | GHZ | random circuit |
+| --- | ---: | ---: |
+| 28 qubits | saves 425 ms (1.50x) | saves 491 ms (1.19x) |
+| 10 qubits | loses 0.43 ms (0.34x) | loses 0.39 ms (0.55x) |
+
+We will merge this code change into main. We trade a performance drop in small states for a performance gain in bigger states: first, because the big states take the most time, and second, because the time saved on bigger states massively outweighs the time lost on smaller states.
